@@ -53,6 +53,32 @@ function feedId(id: string): string {
   return `${id.slice(0, 41).replace(/-+$/, "")}-${h.toString(36).padStart(7, "0").slice(0, 8)}`;
 }
 
+/**
+ * Google wants every product picture at least 500 × 500 px (from 2027-01-31).
+ * Wide bumper stickers that ship with the site (1000 × 333) have white 1000 × 1000
+ * copies in public/stickers/feed/ (sticker centred, not stretched); the feed sends
+ * those instead. Rebuild a copy with ffmpeg if its sticker art changes.
+ */
+const SQUARE_FEED_COPIES = new Set([
+  "country-badge-pack", "limited-edition", "made-in-germany", "made-in-india", "made-in-japan-racing",
+  "made-in-japan", "nos-arrow", "offroad-hunters-trail", "street-racer-decal", "turbo-snail", "wasted",
+]);
+
+function feedImage(url: string): string {
+  const m = /^\/stickers\/([^/]+)\.png$/.exec(url);
+  return m && SQUARE_FEED_COPIES.has(m[1]) ? `/stickers/feed/${m[1]}.png` : url;
+}
+
+/**
+ * The display picture is at most 1024 px on its long side, so on a sticker wider
+ * than 2:1 (or taller than 1:2) its short side drops under Google's 500 px.
+ */
+function displayFitsGoogle(product: Product): boolean {
+  if (SQUARE_FEED_COPIES.has(product.imageUrl.replace(/^\/stickers\/|\.png$/g, ""))) return false;
+  const r = product.aspectRatio;
+  return !r || (r <= 2 && r >= 0.5);
+}
+
 function xml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -83,7 +109,8 @@ export async function GET() {
     const cats = product.categoryIds.map((id) => catName.get(id)).filter((n): n is string => !!n);
     const description = feedDescription(product, cats);
     const bullets = highlights(product, cats);
-    const extraImage = product.displayUrl && product.displayUrl !== product.imageUrl ? product.displayUrl : null;
+    const extraImage =
+      product.displayUrl && product.displayUrl !== product.imageUrl && displayFitsGoogle(product) ? product.displayUrl : null;
     return sizes.map((size) => {
       const sale = size.compareAtPrice && size.compareAtPrice > size.price;
       const fields: [string, string][] = [
@@ -93,7 +120,7 @@ export async function GET() {
         ["g:description", description],
         // one link per size, opening the page on that size so its price matches
         ["g:link", absoluteUrl(`/sticker/${product.slug}${size.inches && sizes.length > 1 ? `?size=${size.inches}` : ""}`)],
-        ["g:image_link", absoluteUrl(product.imageUrl)],
+        ["g:image_link", absoluteUrl(feedImage(product.imageUrl))],
         ...(extraImage ? [["g:additional_image_link", absoluteUrl(extraImage)] as [string, string]] : []),
         ["g:availability", availability],
         ["g:price", `${(sale ? size.compareAtPrice! : size.price).toFixed(2)} INR`],
