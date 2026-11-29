@@ -13,6 +13,19 @@ export const SITE_DESCRIPTION =
  * Only the production build may be indexed. dev.stickypie.in, workers.dev
  * previews and local builds are always noindex.
  */
+/**
+ * The shop's own profiles elsewhere (Instagram, YouTube, Amazon/Flipkart/Meesho
+ * store pages, Google Business Profile…). They go into the store's JSON-LD as
+ * `sameAs`, which is how Google and AI answers tie "StickyPie" to this shop and
+ * not to the AR/VR research project or other "Sticky…" brands. Full https URLs
+ * only, and only profiles the shop really owns.
+ */
+export const SOCIAL_LINKS = [
+  { label: "Instagram", handle: "@stickypie.in", url: "https://www.instagram.com/stickypie.in" },
+  { label: "YouTube", handle: "@stickypiepost", url: "https://www.youtube.com/@stickypiepost" },
+] as const;
+export const SOCIAL_PROFILES: string[] = SOCIAL_LINKS.map((s) => s.url);
+
 export function isProductionSite(): boolean {
   return process.env.SITE_ENV === "production";
 }

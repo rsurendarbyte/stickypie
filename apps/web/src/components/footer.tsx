@@ -1,6 +1,10 @@
 import Link from "@/components/page-link";
 import { PaymentPartnerNote } from "./payment-partner";
+import { Instagram, Youtube } from "lucide-react";
 import { POSTER_SURFACES, SURFACES } from "@/lib/surfaces";
+import { SOCIAL_LINKS } from "@/lib/site";
+
+const SOCIAL_ICONS = { Instagram, YouTube: Youtube } as const;
 
 const COLUMNS: Array<{ title: string; links: Array<{ label: string; href: string }> }> = [
   {
@@ -52,6 +56,25 @@ export default function Footer({ demoMode }: { demoMode: boolean }) {
             Stick your style. Premium die-cut vinyl stickers for rides, lids and laptops,
             and wall posters for everywhere in between.
           </p>
+          <ul className="mt-4 flex flex-wrap gap-2" aria-label="StickyPie on social media">
+            {SOCIAL_LINKS.map((s) => {
+              const Icon = SOCIAL_ICONS[s.label];
+              return (
+                <li key={s.url}>
+                  <a
+                    href={s.url}
+                    target="_blank"
+                    rel="noopener me"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-sm text-fog transition-colors hover:text-snow"
+                  >
+                    <Icon className="h-4 w-4" aria-hidden />
+                    <span>{s.handle}</span>
+                    <span className="sr-only"> on {s.label}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
           <p className="mt-4 text-xs text-fog/70">
             <PaymentPartnerNote />
           </p>

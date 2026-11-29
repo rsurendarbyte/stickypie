@@ -94,7 +94,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   if (process.env.NEXT_PUBLIC_SUPABASE_URL) preconnect(process.env.NEXT_PUBLIC_SUPABASE_URL, { crossOrigin: "anonymous" });
   return (
     // data-lite (LITE_SCRIPT) and data-view (VIEW_SCRIPT) are set before React hydrates.
-    <html lang="en" className={`${fredoka.variable} ${inter.variable}`} suppressHydrationWarning>
+    <html lang="en-IN" className={`${fredoka.variable} ${inter.variable}`} suppressHydrationWarning>
       <head>
         {/* Theme colours (SHOP_THEME in packages/shared/src/theme.ts) */}
         <style dangerouslySetInnerHTML={{ __html: shopThemeCss() }} />
