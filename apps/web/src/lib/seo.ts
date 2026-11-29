@@ -4,7 +4,7 @@
 // real, readable text — never hidden or stuffed.
 import type { Category, Product, PublicReview, StoreSettings } from "@stickypie/shared";
 import { POSTER_ADHESIVE, POSTER_PAPER, categoryPath, formatINR, packPosterSizes, packSizeSummary } from "@stickypie/shared";
-import { SITE_NAME, absoluteUrl } from "./site";
+import { SITE_NAME, SOCIAL_PROFILES, absoluteUrl } from "./site";
 import { siteUrl } from "./mode";
 import { isInternalTag, isMiniPoster, isPoster, isPosterPack, posterSetName, sizeChipLabel } from "./poster";
 
@@ -613,5 +613,6 @@ export function storeStructuredData(supportEmail: string) {
     areaServed: { "@type": "Country", name: "India" },
     contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: supportEmail, areaServed: "IN" },
     hasMerchantReturnPolicy: RETURN_POLICY,
+    ...(SOCIAL_PROFILES.length ? { sameAs: SOCIAL_PROFILES } : {}),
   };
 }

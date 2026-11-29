@@ -54,7 +54,7 @@ export async function GET() {
           `- [Puzzle posters](${absoluteUrl("/puzzle-posters")}): any mini poster printed as 9 cards that join into one big poster, 12 × 18 in for ${formatINR(PUZZLE_POSTER_PRICES[6])} or 18 × 27 in for ${formatINR(PUZZLE_POSTER_PRICES[9])}. Each poster has a free online 9-tile puzzle; solving it gives ${puzzlePercent}% off the puzzle posters in one order (puzzle posters only) for 24 hours.`,
           ...POSTER_SURFACES.slice(1).filter((s) => !s.puzzle).flatMap((s) => {
             const count = stickersForSurface(s, products, categories).matched.length;
-            return count ? [`- [${s.name}](${absoluteUrl(`/${s.slug}`)}): ${count} wall posters and sets`] : [];
+            return count ? [`- [${s.name}](${absoluteUrl(`/${s.slug}`)}): ${count} ${count === 1 ? "wall poster" : "wall posters and sets"}`] : [];
           }),
           "",
         ]
