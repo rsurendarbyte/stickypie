@@ -298,10 +298,10 @@ export const POSTER_SURFACES: Surface[] = [
     slug: "calendar-2027",
     name: "2027 Wall Calendars",
     noun: "calendar",
-    title: "2027 Wall Calendar India – Car, Indian Army, Maths for Kids, Law & More",
+    title: "2027 Wall Calendar India – Car, Indian Army, Maths & Spelling for Kids, Law & More",
     description:
-      "Buy a 2027 wall calendar online in India: 12 month posters that go up together as one wall. Car, Indian Army, Kanyakumari to Ladakh road trip, offroad, India, maths tricks for kids, law, Christmas, Ramayana and Mahabharata calendars on premium poster paper.",
-    intro: `A 2027 calendar that is also a poster wall: 12 month posters that go up together. Pick the car calendar (a different car every month), the offroad calendar (a 4x4 on a famous Indian trail every month), the Kanyakumari to Ladakh calendar (one motorcycle road trip up India, a new stop every month), the India calendar (a famous Indian place every month), the Indian Army calendar (a jawan's year, from the Republic Day parade to Siachen and Kargil), the maths tricks calendar (a cartoon maths trick for kids every month), the law calendar (advocates, courts and the Constitution, one legal day each month), the Christmas calendar (Indian churches, streets and hill towns in Christmas lights), the Ramayana calendar (from the princes of Ayodhya to Rama's return) or the Mahabharata calendar (the epic told month by month, from Bhishma's vow to the Bhagavad Gita). Each month is a 4 × 6 in poster on ${POSTER_PAPER}, ${POSTER_ADHESIVE} included.`,
+      "Buy a 2027 wall calendar online in India: 12 month posters that go up together as one wall. Car, Indian Army, Kanyakumari to Ladakh road trip, offroad, India, maths tricks and spelling for kids, law, Christmas, Ramayana and Mahabharata calendars on premium poster paper.",
+    intro: `A 2027 calendar that is also a poster wall: 12 month posters that go up together. Pick the car calendar (a different car every month), the offroad calendar (a 4x4 on a famous Indian trail every month), the Kanyakumari to Ladakh calendar (one motorcycle road trip up India, a new stop every month), the India calendar (a famous Indian place every month), the Indian Army calendar (a jawan's year, from the Republic Day parade to Siachen and Kargil), the maths tricks calendar (a cartoon maths trick for kids every month), the spelling calendar (one English spelling rule for kids every month), the law calendar (advocates, courts and the Constitution, one legal day each month), the Christmas calendar (Indian churches, streets and hill towns in Christmas lights), the Ramayana calendar (from the princes of Ayodhya to Rama's return) or the Mahabharata calendar (the epic told month by month, from Bhishma's vow to the Bhagavad Gita). Each month is a 4 × 6 in poster on ${POSTER_PAPER}, ${POSTER_ADHESIVE} included.`,
     tags: ["2027 calendar"],
     categories: [],
     posters: true,
@@ -312,17 +312,17 @@ export const POSTER_SURFACES: Surface[] = [
       },
       {
         heading: "A New Year gift that lasts all year",
-        body: "A calendar wall makes an easy New Year or Christmas gift for a car lover, a biker, an army family, a kid learning maths, a lawyer or law student, a friend in a hostel room or a new home. It comes as the full set of 12 months, ready to put up.",
+        body: "A calendar wall makes an easy New Year or Christmas gift for a car lover, a biker, an army family, a kid learning maths or spelling, a lawyer or law student, a friend in a hostel room or a new home. It comes as the full set of 12 months, ready to put up.",
       },
       {
-        heading: "Ten calendars to pick from",
-        body: "Car calendar: a different car on the road every month. Offroad calendar: a 4x4 on the Rann of Kutch, Spiti, Pangong Lake, Sela Pass and other Indian trails. Kanyakumari to Ladakh calendar: one bike ride up the country, from Kanyakumari, Madurai and Hampi to Udaipur, Rishikesh, Manali, Spiti, Leh and Pangong Lake, with a route line that fills in month by month. India calendar: the Red Fort, the Taj Mahal, Varanasi and more. Indian Army calendar: the Republic Day parade, the Siachen glacier, tanks in the Thar desert, flood rescue, yoga in the snow, Kargil Vijay Diwas, paratroopers and an army dog on watch. Maths tricks calendar: a cute cartoon maths character with one trick a month for Class 3 to 8, from the 9-finger trick and × 11 to BODMAS, fractions, Roman numerals and angles, with Pi Day and National Mathematics Day marked. Law calendar: Republic Day, legal aid under a banyan tree, a woman advocate in court, Ambedkar Jayanti, a moot court, mediation, Constitution Day and Human Rights Day. Christmas calendar: Christ Church in Shimla, Park Street in Kolkata, Bom Jesus in Goa and other Christmas scenes from across India, one for every month. Ramayana calendar: Rama's story month by month, from breaking Shiva's bow and the golden deer to Hanuman, Ram Setu and the return to Ayodhya. Mahabharata calendar: twelve moments of the epic in story order, from Bhishma's vow and Draupadi's swayamvar to the Bhagavad Gita and the journey to the Himalayas.",
+        heading: "Eleven calendars to pick from",
+        body: "Car calendar: a different car on the road every month. Offroad calendar: a 4x4 on the Rann of Kutch, Spiti, Pangong Lake, Sela Pass and other Indian trails. Kanyakumari to Ladakh calendar: one bike ride up the country, from Kanyakumari, Madurai and Hampi to Udaipur, Rishikesh, Manali, Spiti, Leh and Pangong Lake, with a route line that fills in month by month. India calendar: the Red Fort, the Taj Mahal, Varanasi and more. Indian Army calendar: the Republic Day parade, the Siachen glacier, tanks in the Thar desert, flood rescue, yoga in the snow, Kargil Vijay Diwas, paratroopers and an army dog on watch. Maths tricks calendar: a cute cartoon maths character with one trick a month for Class 3 to 8, from the 9-finger trick and × 11 to BODMAS, fractions, Roman numerals and angles, with Pi Day and National Mathematics Day marked. Spelling calendar: a cute cartoon letter character with one spelling rule a month for Class 2 to 6, from i before e and the silent k and w to doubling (run → running), drop the e, y to ies, f to ves, there · their · they're and plurals, with English Language Day and Teachers' Day marked. Law calendar: Republic Day, legal aid under a banyan tree, a woman advocate in court, Ambedkar Jayanti, a moot court, mediation, Constitution Day and Human Rights Day. Christmas calendar: Christ Church in Shimla, Park Street in Kolkata, Bom Jesus in Goa and other Christmas scenes from across India, one for every month. Ramayana calendar: Rama's story month by month, from breaking Shiva's bow and the golden deer to Hanuman, Ram Setu and the return to Ayodhya. Mahabharata calendar: twelve moments of the epic in story order, from Bhishma's vow and Draupadi's swayamvar to the Bhagavad Gita and the journey to the Himalayas.",
       },
     ],
     faq: [
       {
         q: "Which 2027 calendars can I buy?",
-        a: "Ten: the car calendar, the Indian Army calendar, the Kanyakumari to Ladakh calendar, the offroad calendar, the India calendar, the maths tricks calendar, the law calendar, the Christmas calendar, the Ramayana calendar and the Mahabharata calendar. Each is 12 month posters that go up together as one wall.",
+        a: "Eleven: the car calendar, the Indian Army calendar, the Kanyakumari to Ladakh calendar, the offroad calendar, the India calendar, the maths tricks calendar, the spelling calendar, the law calendar, the Christmas calendar, the Ramayana calendar and the Mahabharata calendar. Each is 12 month posters that go up together as one wall.",
       },
       {
         q: "Is there a Mahabharata calendar for 2027?",
@@ -347,6 +347,10 @@ export const POSTER_SURFACES: Surface[] = [
       {
         q: "Is there a maths calendar for kids for 2027?",
         a: "Yes. The 2027 maths tricks calendar teaches one trick a month with a cute cartoon character: the 9 times finger trick, multiplying by 11 and by 5, rounding, the divisibility rule for 3, squares ending in 5, square roots, BODMAS, a percent trick, comparing fractions, Roman numerals and angles. Every sum was checked, and Pi Day, Teachers' Day and National Mathematics Day are marked. It suits kids in Class 3 to 8.",
+      },
+      {
+        q: "Is there an English spelling calendar for kids for 2027?",
+        a: "Yes. The 2027 spelling calendar teaches one spelling rule a month with a cute cartoon letter character: i before e except after c, the silent k (knife, knee), the silent w (write, wrong), doubling the last letter (run → running), dropping the e (make → making), y to ies (baby → babies), adding es (box → boxes), f to ves (leaf → leaves), there, their and they're, the -ed ending, tricky words and plurals. English Language Day, Teachers' Day and Children's Day are marked. It suits kids in Class 2 to 6 and goes well next to the maths tricks calendar in a study room.",
       },
       {
         q: "Is there a law calendar for 2027 for lawyers and advocates?",
