@@ -20,6 +20,7 @@ const FILTERS = [
   { id: "signed-out", label: "Signed out" },
   { id: "bought", label: "Bought" },
   { id: "never", label: "Never bought" },
+  { id: "guest", label: "Guests" },
 ] as const;
 type Filter = (typeof FILTERS)[number]["id"];
 
@@ -29,6 +30,7 @@ function matches(c: CustomerRow, f: Filter) {
   if (f === "signed-in") return c.status === "online" || c.status === "signed-in";
   if (f === "signed-out") return c.status === "signed-out" || c.status === "blocked";
   if (f === "bought") return c.paid_orders > 0;
+  if (f === "guest") return c.status === "guest";
   return c.paid_orders === 0;
 }
 
@@ -40,7 +42,9 @@ export function StatusPill({ status, text }: { status: LoginStatus; text: string
         ? "bg-sky-400/15 text-sky-300"
         : status === "blocked"
           ? "bg-brand/15 text-brand"
-          : "bg-white/5 text-fog";
+          : status === "guest"
+            ? "bg-gold/15 text-gold"
+            : "bg-white/5 text-fog";
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap ${tone}`}>
       <span
@@ -66,7 +70,7 @@ export default function CustomersTable({ customers }: { customers: CustomerRow[]
     return customers.filter(
       (c) =>
         matches(c, filter) &&
-        (!q || [c.name, c.email, c.phone].some((v) => v?.toLowerCase().includes(q))),
+        (!q || [c.name, c.email, c.phone, c.address].some((v) => v?.toLowerCase().includes(q))),
     );
   }, [customers, filter, query]);
 
@@ -117,7 +121,11 @@ export default function CustomersTable({ customers }: { customers: CustomerRow[]
                         {c.name ?? c.email.split("@")[0]}
                         {c.is_admin && <span className="ml-1.5 text-[10px] font-bold text-gold uppercase">Admin</span>}
                       </p>
-                      <p className="truncate text-xs text-fog">{c.email}</p>
+                      <p className="truncate text-xs text-fog">
+                        {c.email}
+                        {c.guest && c.phone && <> · {c.phone}</>}
+                      </p>
+                      {c.address && <p className="truncate text-xs text-fog/80">{c.address}</p>}
                     </div>
                     <StatusPill status={c.status} text={c.statusText} />
                   </div>
@@ -155,13 +163,17 @@ export default function CustomersTable({ customers }: { customers: CustomerRow[]
                         {c.email}
                         {c.phone && <> · {c.phone}</>}
                       </p>
+                      {c.address && <p className="truncate text-xs text-fog/80">{c.address}</p>}
                     </td>
                     <td className="px-4 py-3">
                       <StatusPill status={c.status} text={c.statusText} />
                       {c.sessions > 1 && <p className="mt-1 text-[11px] text-fog">{c.sessions} devices</p>}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-fog">{c.seenText}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-fog">{c.joinedText}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-fog">
+                      {c.joinedText}
+                      {c.guest && <p className="text-[11px]">first order</p>}
+                    </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       {c.paid_orders}
                       {c.orders > c.paid_orders && (

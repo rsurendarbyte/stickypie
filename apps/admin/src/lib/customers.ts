@@ -21,6 +21,10 @@ export type Customer = {
   last_order_at: string | null;
   addresses: number;
   reviews: number;
+  /** Bought without a shop login (guest checkout). Their id is their first order's id. */
+  guest?: boolean;
+  /** Guests: their latest delivery address, one line. */
+  address?: string | null;
 };
 
 export type CustomerSession = {
@@ -38,12 +42,13 @@ export type CustomerEvent = {
   ref: string | null;
 };
 
-export type LoginStatus = "online" | "signed-in" | "signed-out" | "blocked";
+export type LoginStatus = "online" | "signed-in" | "signed-out" | "blocked" | "guest";
 
 // The shop refreshes a live session about once an hour while a tab is open.
 const ONLINE_MS = 70 * 60_000;
 
-export function loginStatus(c: Pick<Customer, "banned_until" | "sessions" | "seen_at">): LoginStatus {
+export function loginStatus(c: Pick<Customer, "banned_until" | "sessions" | "seen_at" | "guest">): LoginStatus {
+  if (c.guest) return "guest";
   const now = Date.now();
   if (c.banned_until && new Date(c.banned_until).getTime() > now) return "blocked";
   if (c.sessions > 0 && c.seen_at && now - new Date(c.seen_at).getTime() < ONLINE_MS) return "online";
@@ -55,28 +60,157 @@ export const STATUS_TEXT: Record<LoginStatus, string> = {
   "signed-in": "Signed in",
   "signed-out": "Signed out",
   blocked: "Blocked",
+  guest: "Guest (no login)",
 };
 
 export async function listCustomers(): Promise<Customer[]> {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase.rpc("admin_customers");
+  const [{ data, error }, guests] = await Promise.all([supabase.rpc("admin_customers"), listGuests()]);
   if (error) throw new Error(error.message);
-  return (data ?? []) as Customer[];
+  const all = [...mergeGuests((data ?? []) as Customer[], guests), ...guests.filter((g) => !g.merged).map((g) => g.customer)];
+  return all.sort((a, b) => (b.last_active_at ?? "").localeCompare(a.last_active_at ?? ""));
+}
+
+/** Guest orders typed with a login's own email count on that login, not as a second person. */
+function mergeGuests(logins: Customer[], guests: Guest[]): Customer[] {
+  const byEmail = new Map(guests.map((g) => [g.customer.email.trim().toLowerCase(), g]));
+  return logins.map((c) => {
+    const g = byEmail.get(c.email.trim().toLowerCase());
+    if (!g) return c;
+    g.merged = true;
+    const latest = [c.last_order_at, g.customer.last_order_at].filter(Boolean).sort().pop() ?? null;
+    return {
+      ...c,
+      orders: c.orders + g.customer.orders,
+      paid_orders: c.paid_orders + g.customer.paid_orders,
+      spent: c.spent + g.customer.spent,
+      last_order_at: latest,
+      last_active_at: [c.last_active_at, g.customer.last_active_at].filter(Boolean).sort().pop() ?? null,
+      phone: c.phone ?? g.customer.phone,
+    };
+  });
+}
+
+/* ── guests: bought with guest checkout, no shop login ─────────────────────── */
+
+const PAID = ["paid", "packed", "shipped", "delivered"];
+
+type GuestOrder = {
+  id: string;
+  status: string;
+  customer_name: string;
+  email: string;
+  phone: string;
+  address1: string;
+  address2: string | null;
+  city: string;
+  state: string;
+  pincode: string;
+  total: number;
+  created_at: string;
+  paid_at: string | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
+  order_items: { quantity: number }[];
+};
+
+const code = (id: string) => `SP-${id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+const guestKey = (o: GuestOrder) => o.email.trim().toLowerCase() || o.phone.replace(/\D/g, "").slice(-10);
+
+type Guest = { customer: Customer; orders: GuestOrder[]; merged?: boolean };
+
+/** Guest orders grouped by email (else phone), oldest order first in each. */
+async function listGuests(): Promise<Guest[]> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("orders")
+    .select(
+      "id,status,customer_name,email,phone,address1,address2,city,state,pincode,total,created_at,paid_at,shipped_at,delivered_at,order_items(quantity)",
+    )
+    .is("user_id", null)
+    .order("created_at", { ascending: true })
+    .limit(5000);
+  if (error) throw new Error(error.message);
+
+  const groups = new Map<string, GuestOrder[]>();
+  for (const o of (data ?? []) as GuestOrder[]) {
+    if (!o.order_items?.length) continue; // same rule as logins: an order with no lines doesn't count
+    const k = guestKey(o);
+    if (!k) continue;
+    groups.set(k, [...(groups.get(k) ?? []), o]);
+  }
+
+  return [...groups.values()].map((orders) => {
+    const first = orders[0];
+    const last = orders[orders.length - 1];
+    const paid = orders.filter((o) => PAID.includes(o.status));
+    const addresses = new Set(orders.map((o) => `${o.address1}|${o.pincode}`.toLowerCase()));
+    const customer: Customer = {
+      id: first.id,
+      guest: true,
+      email: last.email,
+      name: last.customer_name || null,
+      phone: last.phone || null,
+      address: [last.address1, last.address2, last.city, `${last.state} ${last.pincode}`].filter(Boolean).join(", "),
+      created_at: first.created_at,
+      email_confirmed_at: null,
+      last_sign_in_at: null,
+      banned_until: null,
+      is_admin: false,
+      sessions: 0,
+      seen_at: null,
+      last_active_at: last.paid_at && last.paid_at > last.created_at ? last.paid_at : last.created_at,
+      orders: orders.length,
+      paid_orders: paid.length,
+      spent: paid.reduce((t, o) => t + o.total, 0),
+      last_order_at: last.created_at,
+      addresses: addresses.size,
+      reviews: 0,
+    };
+    return { customer, orders };
+  });
+}
+
+function guestEvents(orders: GuestOrder[]): CustomerEvent[] {
+  const ev: CustomerEvent[] = [];
+  for (const o of orders) {
+    const n = o.order_items.reduce((t, i) => t + i.quantity, 0);
+    const title =
+      o.status === "pending" || o.status === "failed"
+        ? "Started checkout (not paid)"
+        : o.status === "cancelled"
+          ? "Placed order (cancelled)"
+          : "Placed order";
+    ev.push({ at: o.created_at, kind: "order", title, detail: `${code(o.id)} · ₹${o.total} · ${n} ${n === 1 ? "item" : "items"} · to ${o.city}`, ref: o.id });
+    if (o.paid_at) ev.push({ at: o.paid_at, kind: "paid", title: "Paid", detail: `${code(o.id)} · ₹${o.total}`, ref: o.id });
+    if (o.shipped_at) ev.push({ at: o.shipped_at, kind: "delivered", title: "Shipped", detail: code(o.id), ref: o.id });
+    if (o.delivered_at) ev.push({ at: o.delivered_at, kind: "delivered", title: "Order delivered", detail: code(o.id), ref: o.id });
+  }
+  return ev.sort((a, b) => b.at.localeCompare(a.at));
 }
 
 export async function getCustomer(
   id: string,
 ): Promise<{ customer: Customer; sessions: CustomerSession[]; events: CustomerEvent[] } | null> {
   const supabase = await createServerSupabase();
-  const [all, detail] = await Promise.all([
-    listCustomers(),
+  const [all, detail, guests] = await Promise.all([
+    supabase.rpc("admin_customers"),
     supabase.rpc("admin_customer", { p_user: id }),
+    listGuests(),
   ]);
+  if (all.error) throw new Error(all.error.message);
+  const logins = mergeGuests((all.data ?? []) as Customer[], guests);
+  const guest = guests.find((g) => g.customer.id === id && !g.merged);
+  if (guest) return { customer: guest.customer, sessions: [], events: guestEvents(guest.orders) };
   if (detail.error) throw new Error(detail.error.message);
-  const customer = all.find((c) => c.id === id);
+  const customer = logins.find((c) => c.id === id);
   if (!customer || !detail.data) return null;
   const { sessions, events } = detail.data as { sessions: CustomerSession[]; events: CustomerEvent[] };
-  return { customer, sessions, events };
+  const asGuest = guests.find((g) => g.merged && g.customer.email.trim().toLowerCase() === customer.email.trim().toLowerCase());
+  const withGuest = asGuest
+    ? [...events, ...guestEvents(asGuest.orders).map((e) => ({ ...e, title: `${e.title} (as guest)` }))].sort((a, b) => b.at.localeCompare(a.at))
+    : events;
+  return { customer, sessions, events: withGuest };
 }
 
 /** "5 min ago", "3 h ago", "2 days ago", else a date — always Indian time. */

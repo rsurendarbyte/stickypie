@@ -50,19 +50,20 @@ export default async function CustomersPage() {
   const online = rows.filter((r) => r.status === "online").length;
   const signedIn = rows.filter((r) => r.status === "online" || r.status === "signed-in").length;
   const newThisWeek = rows.filter((r) => new Date(r.created_at).getTime() > weekAgo).length;
+  const guests = rows.filter((r) => r.guest).length;
   const buyers = rows.filter((r) => r.paid_orders > 0).length;
 
   return (
     <div className="mx-auto w-full max-w-[1100px]">
       <h1 className="font-display text-2xl font-bold sm:text-3xl">Customers</h1>
       <p className="mt-1 hidden text-sm text-fog sm:block">
-        Everyone with a shop login. &ldquo;Online now&rdquo; = shop open in the last hour; &ldquo;Signed in&rdquo; = hasn&apos;t
+        Everyone with a shop login, plus guests who ordered without one. &ldquo;Online now&rdquo; = shop open in the last hour; &ldquo;Signed in&rdquo; = hasn&apos;t
         signed out on some device.
       </p>
 
       {/* Phones: one line (the filter chips carry the counts); bigger screens: cards */}
       <p className="mt-4 text-sm font-semibold sm:hidden">
-        {rows.length} customers · <span className="text-mint">{online} online</span> · {newThisWeek} new this week
+        {rows.length} customers · <span className="text-mint">{online} online</span> · {newThisWeek} new this week · {guests} guests
       </p>
       <div className="mt-5 hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-5">
         <StatCard label="Customers" value={String(rows.length)} icon={<Users className="size-4" />} />

@@ -43,7 +43,16 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const { customer: c, sessions, events } = found;
   const status = loginStatus(c);
 
-  const facts: Array<[string, string]> = [
+  const facts: Array<[string, string]> = c.guest
+    ? [
+        ["First order", formatDateTime(c.created_at)],
+        ["Last order", c.last_order_at ? `${formatDateTime(c.last_order_at)} (${timeAgo(c.last_order_at)})` : "—"],
+        ["Account", "None — guest checkout"],
+        ["Paid orders", `${c.paid_orders}${c.orders > c.paid_orders ? ` (+${c.orders - c.paid_orders} unpaid)` : ""}`],
+        ["Spent", formatINR(c.spent)],
+        ["Delivery addresses", String(c.addresses)],
+      ]
+    : [
     ["Joined", formatDateTime(c.created_at)],
     ["Last sign-in", c.last_sign_in_at ? `${formatDateTime(c.last_sign_in_at)} (${timeAgo(c.last_sign_in_at)})` : "Never"],
     ["Last seen", timeAgo(c.last_active_at)],
@@ -76,6 +85,11 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
               </a>
             )}
           </p>
+          {c.address && (
+            <p className="mt-1 flex items-start gap-1 text-sm text-fog">
+              <MapPin className="mt-0.5 size-3.5 shrink-0" /> {c.address}
+            </p>
+          )}
         </div>
         <StatusPill status={status} text={STATUS_TEXT[status]} />
       </div>
@@ -129,6 +143,15 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           )}
         </section>
 
+        {c.guest ? (
+          <section>
+            <h2 className="font-display text-lg font-bold">Guest</h2>
+            <p className="mt-3 rounded-2xl border border-line bg-ink2 p-4 text-sm text-fog">
+              Bought with guest checkout, so there&apos;s no login, device or review history. Orders are grouped by the email
+              typed at checkout; the name, phone and address are from the latest order.
+            </p>
+          </section>
+        ) : (
         <section>
           <h2 className="font-display text-lg font-bold">Signed in on</h2>
           {sessions.length === 0 ? (
@@ -160,6 +183,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
             tracked per person.
           </p>
         </section>
+        )}
       </div>
     </div>
   );
