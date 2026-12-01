@@ -43,6 +43,7 @@ export const metadata = { title: "Journeys" };
 const SHOWS = [
   { id: "abandoned", label: "Added to cart, didn't buy" },
   { id: "contact", label: "Left phone or email" },
+  { id: "returning", label: "Came back" },
   { id: "paid", label: "Bought" },
   { id: "all", label: "Everyone" },
 ] as const;
@@ -497,10 +498,20 @@ export default async function JourneysPage({ searchParams }: { searchParams: Pro
   const leftAt = count(abandoners, (v) => v.leftAt);
   const sources = count(abandoners, (v) => v.source);
   const top = leftAt[0];
+  const returning = visitors.filter((v) => v.visits > 1);
+  const returningNamed = returning.filter((v) => v.name || v.phone || v.email).length;
 
   // the lists still show your own devices (in blue), so you can find yourself
   const shownIn = (want: Show, v: Visitor) =>
-    want === "abandoned" ? v.added && !v.paid : want === "contact" ? !v.paid && Boolean(v.phone || v.email) : want === "paid" ? v.paid : true;
+    want === "abandoned"
+      ? v.added && !v.paid
+      : want === "contact"
+        ? !v.paid && Boolean(v.phone || v.email)
+        : want === "returning"
+          ? v.visits > 1
+          : want === "paid"
+            ? v.paid
+            : true;
   const list = everyone.filter((v) => shownIn(show, v));
   list.sort((a, b) => b.lastAt.localeCompare(a.lastAt));
 
@@ -556,6 +567,20 @@ export default async function JourneysPage({ searchParams }: { searchParams: Pro
             <UserRound className="size-4 shrink-0 text-mint" />
             <span>
               <b>{reachable.length}</b> {reachable.length === 1 ? "guest" : "guests"} typed a phone or email but didn&apos;t pay — you can follow up.
+            </span>
+          </Link>
+        )}
+        {returning.length > 0 && (
+          <Link
+            href={href({ show: "returning" })}
+            prefetch={false}
+            className="mt-2 flex items-center gap-2 rounded-xl border border-sky-400/30 bg-sky-400/10 px-3.5 py-2.5 text-sm hover:border-sky-400"
+          >
+            <Repeat className="size-4 shrink-0 text-sky-300" />
+            <span>
+              <b>{returning.length}</b> of {visitors.length} {visitors.length === 1 ? "guest" : "guests"} came back (
+              {pct(returning.length, visitors.length)}%) — {returning.filter((v) => v.added).length} added to cart,{" "}
+              {returning.filter((v) => v.paid).length} bought, {returningNamed} left a name, phone or email.
             </span>
           </Link>
         )}
