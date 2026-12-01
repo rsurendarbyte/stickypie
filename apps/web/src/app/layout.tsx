@@ -20,6 +20,7 @@ import VersionCheck from "@/components/version-check";
 import VisitorCount from "@/components/visitor-count";
 import AuthCookieSync from "@/components/auth-cookie-sync";
 import { META_PIXEL_SCRIPT, PRIVATE_URL_SCRIPT } from "@/lib/meta-pixel";
+import { GOOGLE_TAG_SCRIPT } from "@/lib/google-ads";
 import { stickerCursorCss } from "@/lib/sticker-cursor";
 import PerfProbe from "@/components/perf-probe";
 import PuzzleLauncher from "@/components/puzzle-launcher";
@@ -108,6 +109,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: PRIVATE_URL_SCRIPT }} />
         {/* Meta pixel for ads (prod only: the ID is set in .env.prod) */}
         {META_PIXEL_SCRIPT && <script dangerouslySetInnerHTML={{ __html: META_PIXEL_SCRIPT }} />}
+        {/* Google Ads tag for purchase conversions (prod only: the ID is set in .env.prod) */}
+        {GOOGLE_TAG_SCRIPT && <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_SCRIPT }} />}
       </head>
       <body className="bg-ink font-sans text-snow antialiased">
         {/* Local only: live theme colour picker (never in a production build) */}

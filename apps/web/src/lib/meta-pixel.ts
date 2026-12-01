@@ -17,14 +17,14 @@ export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID ?? "";
 export const PRIVATE_URL_SCRIPT = `(function(){try{var l=location;if(!/^\\/order\\//.test(l.pathname))return;var q=new URLSearchParams(l.search);if(!q.has("k"))return;q.delete("k");var s=q.toString();history.replaceState(history.state,"",l.pathname+(s?"?"+s:"")+l.hash)}catch(e){}})();`;
 
 /** Pages whose address itself is a secret (print-job token, password-reset link): no pixel at all. */
-const NO_PIXEL_PATHS = "^\\/(print-job|account\\/reset|pay\\/simulator)(\\/|$)";
+export const NO_PIXEL_PATHS = "^\\/(print-job|account\\/reset|pay\\/simulator)(\\/|$)";
 
 /**
  * Secrets that can sit in any address: the thank-you card's feedback key (?fb=,
  * kept in the address so a reload still opens the feedback box; these visits
  * come from a printed card, not an ad) and sign-in tokens. No pixel then either.
  */
-const NO_PIXEL_PARAMS = "(^|[?&#])(fb|access_token|refresh_token)=";
+export const NO_PIXEL_PARAMS = "(^|[?&#])(fb|access_token|refresh_token)=";
 
 /**
  * Meta's standard loader, then a PageView for the page that loaded it. The fbq
