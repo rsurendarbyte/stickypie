@@ -21,6 +21,7 @@ import { formatINR, orderCode } from "@stickypie/shared";
 import MeButton from "@/components/me-button";
 import { timeAgo } from "@/lib/customers";
 import { listOwnDevices, type OwnDevices } from "@/lib/own-devices";
+import { listMonthly, monthLabel, type MonthRow } from "@/lib/monthly";
 import {
   JOURNEY_RANGES,
   dayTime,
@@ -104,6 +105,83 @@ function Bars({ title, rows, total, empty }: { title: string; rows: [string, num
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/* ── money by month ──────────────────────────────────────────────────────── */
+
+function Money({ rows, historyMissing, error }: { rows: MonthRow[]; historyMissing: boolean; error: string | null }) {
+  const total = rows.reduce(
+    (t, r) => ({
+      carts: t.carts + r.carts,
+      cartValue: t.cartValue + r.cartValue,
+      checkouts: t.checkouts + r.checkouts,
+      checkoutValue: t.checkoutValue + r.checkoutValue,
+      bought: t.bought + r.bought,
+      boughtValue: t.boughtValue + r.boughtValue,
+    }),
+    { carts: 0, cartValue: 0, checkouts: 0, checkoutValue: 0, bought: 0, boughtValue: 0 },
+  );
+  const cell = (value: number, n: number, what: string) => (
+    <td className="px-3 py-2 text-right tabular-nums">
+      <span className="font-semibold text-snow">{formatINR(value)}</span>
+      <span className="block text-[11px] text-fog">
+        {n} {what}
+        {n === 1 ? "" : "s"}
+      </span>
+    </td>
+  );
+  return (
+    <section className="mt-4 rounded-2xl border border-line bg-ink2 p-4">
+      <h2 className="text-sm font-semibold">Money by month</h2>
+      <p className="mt-0.5 text-xs text-fog">
+        In carts = value of carts started that month. Checkout = orders made when Pay was tapped, paid or not. Bought = paid
+        orders. India time; simulator test orders left out.
+      </p>
+      {error ? (
+        <p className="mt-3 text-xs text-brand">Could not load: {error}</p>
+      ) : rows.length === 0 ? (
+        <p className="mt-3 text-xs text-fog">Nothing yet.</p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[480px] text-sm">
+            <thead>
+              <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-fog">
+                <th className="px-3 py-2 font-semibold">Month</th>
+                <th className="px-3 py-2 text-right font-semibold">In carts</th>
+                <th className="px-3 py-2 text-right font-semibold">Checkout</th>
+                <th className="px-3 py-2 text-right font-semibold">Bought</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.month} className="border-b border-line/50">
+                  <td className="px-3 py-2 font-semibold">{monthLabel(r.month)}</td>
+                  {cell(r.cartValue, r.carts, "cart")}
+                  {cell(r.checkoutValue, r.checkouts, "order")}
+                  {cell(r.boughtValue, r.bought, "order")}
+                </tr>
+              ))}
+            </tbody>
+            {rows.length > 1 && (
+              <tfoot>
+                <tr className="text-fog">
+                  <td className="px-3 py-2 font-semibold">All</td>
+                  {cell(total.cartValue, total.carts, "cart")}
+                  {cell(total.checkoutValue, total.checkouts, "order")}
+                  {cell(total.boughtValue, total.bought, "order")}
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      )}
+      <p className="mt-2 text-[11px] text-gold">
+        {historyMissing
+          ? "Carts are deleted 30 days after their last change, so cart totals only cover recent carts. Apply the cart_history migration to keep them."
+          : "Cart totals before Dec 2026 only count carts changed in the 30 days before that (older carts were already deleted). From Dec 2026 every cart is kept for this report."}
+      </p>
     </section>
   );
 }
@@ -387,8 +465,14 @@ export default async function JourneysPage({ searchParams }: { searchParams: Pro
 
   let sessions: JourneySession[];
   let own: OwnDevices;
+  let monthly: { rows: MonthRow[]; historyMissing: boolean; error: string | null };
+  const monthlyP = listMonthly().then(
+    (m) => ({ ...m, error: null }),
+    (e: Error) => ({ rows: [], historyMissing: false, error: e.message }),
+  );
   try {
     [sessions, own] = await Promise.all([listJourneys(range.days), listOwnDevices()]);
+    monthly = await monthlyP;
   } catch (e) {
     return (
       <div className="w-full">
@@ -484,6 +568,8 @@ export default async function JourneysPage({ searchParams }: { searchParams: Pro
           <p className="mt-2 text-xs text-gold">Only the latest 1,000 visits are counted — pick a shorter range for exact numbers.</p>
         )}
       </section>
+
+      <Money rows={monthly.rows} historyMissing={monthly.historyMissing} error={monthly.error} />
 
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <Bars title="Where cart-adders leave" rows={leftAt} total={abandoners.length} empty="Nobody left with a cart in this range." />
