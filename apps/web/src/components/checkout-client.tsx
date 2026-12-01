@@ -334,8 +334,22 @@ export default function CheckoutClient() {
     });
   }
 
+  // Taps that land while one is still being handled are dropped: the button's
+  // disabled state only shows after a re-render, and the PIN lookup / sign-in
+  // awaits leave it tappable, so fast taps used to send several orders at once.
+  const submitBusy = useRef(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitBusy.current) return;
+    submitBusy.current = true;
+    try {
+      await placeOrder();
+    } finally {
+      submitBusy.current = false;
+    }
+  }
+
+  async function placeOrder() {
     setServerError(null);
     setAuthError(null);
     journey("pay_click", { total }, { now: true });
