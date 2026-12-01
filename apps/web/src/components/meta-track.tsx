@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { trackMeta, trackMetaOnce } from "@/lib/meta-pixel";
 import { journey } from "@/lib/journey";
+import { trackGooglePurchase } from "@/lib/google-ads";
 
 /** ViewContent for the sticker (or offer) a page is about. */
 export function MetaViewContent({
@@ -29,7 +30,7 @@ export function MetaViewContent({
   return null;
 }
 
-/** Purchase, once per paid order (the order page can be reopened or refreshed). */
+/** Purchase (Meta + Google Ads), once per paid order (the order page can be reopened or refreshed). */
 export function MetaPurchase({
   orderId,
   paid,
@@ -45,6 +46,7 @@ export function MetaPurchase({
     // for the admin's Journeys page: how the order page looked when it opened
     journey(paid ? "paid" : "order_unpaid", { order: orderId, total }, { once: `order.${orderId}.${paid}`, now: paid });
     if (!paid) return;
+    trackGooglePurchase(orderId, total);
     trackMetaOnce(
       `purchase.${orderId}`,
       "Purchase",
