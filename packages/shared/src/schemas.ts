@@ -182,6 +182,7 @@ export const productInputSchema = z.object({
   thumbUrl: z.string().trim().max(500).nullable().optional(),
   tinyUrl: z.string().trim().max(500).nullable().optional(),
   displayUrl: z.string().trim().max(500).nullable().optional(),
+  zoomUrl: z.string().trim().max(500).nullable().optional(),
 });
 
 export type ProductInputParsed = z.infer<typeof productInputSchema>;

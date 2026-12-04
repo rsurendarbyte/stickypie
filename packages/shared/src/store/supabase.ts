@@ -6,6 +6,7 @@ import type {
   ListProductsOpts,
   NewOrderInput,
   Order,
+  Product,
   ProductInput,
 } from "../types";
 import {
@@ -41,12 +42,129 @@ function friendly(error: { code?: string; message: string }): Error {
 }
 
 
+export type SupabaseDriverOptions = {
+  /**
+   * Admin only. Products come back with `imageUrl` = the private print file
+   * (product_files.master_url) instead of the public display picture, and
+   * orders with each line's print file. Saving a product puts its master in
+   * product_files and the display picture in products.image_url.
+   */
+  masters?: boolean;
+};
+
+/** An image address without its host: r2.dev and stickers.stickypie.in serve the same keys. */
+function imageKey(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url, "https://x.invalid").pathname;
+  } catch {
+    return null;
+  }
+}
+
+/** The master already lives at a private address (m/<random>), or is a rendition, not a master. */
+export const isPrivateMaster = (url: string) => /\/m\/[a-f0-9]{24,}\.[a-z0-9]+$/i.test(url);
+const isRendition = (url: string) => /\/(display|thumbs|tiny|zoom)\//.test(url);
+
 /**
  * Supabase-backed driver. Pass a server-side client:
  *  - storefront: a service-role client (order writes bypass RLS),
- *  - admin app: the signed-in admin's client (RLS enforces admin-only writes).
+ *  - admin app: the signed-in admin's client (RLS enforces admin-only writes),
+ *    with { masters: true }.
  */
-export function createSupabaseDriver(client: SupabaseClient): DataDriver {
+export function createSupabaseDriver(client: SupabaseClient, options: SupabaseDriverOptions = {}): DataDriver {
+  const masters = Boolean(options.masters);
+  const PRODUCT_SELECT = masters ? "*, product_files(master_url)" : "*";
+
+  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+  function toProduct(r: any): Product {
+    const product = rowToProduct(r);
+    if (!masters) return product;
+    const files = Array.isArray(r.product_files) ? r.product_files[0] : r.product_files;
+    return files?.master_url ? { ...product, imageUrl: files.master_url } : product;
+  }
+
+  /**
+   * Swaps each order line's picture for its print file: by the poster's / product's
+   * id when the order saved it, else by the address it saved (the display picture
+   * today, the old public master on older orders). Custom uploads stay as they are.
+   */
+  async function withPrintFiles<T extends Order | null>(order: T): Promise<T>;
+  async function withPrintFiles(orders: Order[]): Promise<Order[]>;
+  async function withPrintFiles(input: Order | Order[] | null): Promise<Order | Order[] | null> {
+    const list = Array.isArray(input) ? input : input ? [input] : [];
+    if (!list.length) return input;
+    const { data, error } = await client
+      .from("product_files")
+      .select("product_id, master_url, source_url, products(image_url, display_url)");
+    if (error || !data?.length) return input;
+    const byId = new Map<string, string>();
+    const byKey = new Map<string, string>();
+    for (const row of data as unknown as {
+      product_id: string;
+      master_url: string;
+      source_url: string | null;
+      products: { image_url: string | null; display_url: string | null } | { image_url: string | null; display_url: string | null }[] | null;
+    }[]) {
+      byId.set(row.product_id, row.master_url);
+      const product = Array.isArray(row.products) ? row.products[0] : row.products;
+      for (const url of [row.source_url, product?.image_url, product?.display_url]) {
+        const key = imageKey(url);
+        if (key && !byKey.has(key)) byKey.set(key, row.master_url);
+      }
+    }
+    const fileFor = (url: string, productId?: string | null) =>
+      (productId && byId.get(productId)) || byKey.get(imageKey(url) ?? "") || url;
+    const resolved = list.map((order) => ({
+      ...order,
+      items: order.items.map((item) => {
+        if (item.isCustom) return item;
+        const packPosters = item.packPosters?.map((p) => (p.own ? p : { ...p, imageUrl: fileFor(p.imageUrl, p.productId) })) ?? null;
+        // A wall line's picture is its first poster's, not the wall product's own.
+        const imageUrl = item.imageUrl ? fileFor(item.imageUrl, packPosters?.length ? null : item.productId) : item.imageUrl;
+        return { ...item, imageUrl, packPosters };
+      }),
+    }));
+    return Array.isArray(input) ? resolved : resolved[0];
+  }
+
+  /** Admin save: the master goes to product_files, products.image_url gets the public display picture. */
+  async function saveProduct(id: string | null, input: Partial<ProductInput>): Promise<Product> {
+    const row = productToRow(input);
+    const master = masters && input.imageUrl && !isRendition(input.imageUrl) ? input.imageUrl : null;
+    if (master) {
+      let display = input.displayUrl ?? null;
+      if (!display && id) {
+        const { data } = await client.from("products").select("display_url").eq("id", id).maybeSingle();
+        display = (data?.display_url as string | null) ?? null;
+      }
+      // No display picture yet (R2 down): the card thumbnail, never the master.
+      row.image_url = display ?? input.thumbUrl ?? input.imageUrl;
+    }
+    const query = id
+      ? client.from("products").update(row).eq("id", id).select().single()
+      : client.from("products").insert(row).select().single();
+    const { data, error } = await query;
+    if (error) throw friendly(error);
+    if (!master) return masters ? (await getProductRow(data.id)) ?? rowToProduct(data) : rowToProduct(data);
+    const { error: filesError } = await client.from("product_files").upsert(
+      {
+        product_id: data.id,
+        master_url: master,
+        ...(input.masterSourceUrl ? { source_url: input.masterSourceUrl } : {}),
+      },
+      { onConflict: "product_id" }
+    );
+    if (filesError) throw new Error(`Saved, but the print file wasn't recorded: ${filesError.message}`);
+    return (await getProductRow(data.id)) ?? rowToProduct(data);
+  }
+
+  async function getProductRow(id: string): Promise<Product | null> {
+    const { data, error } = await client.from("products").select(PRODUCT_SELECT).eq("id", id).maybeSingle();
+    if (error) throw friendly(error);
+    return data ? toProduct(data) : null;
+  }
+
   /**
    * Deletes an order's own posters. A browser can send the same picture for a second
    * order, so a file another order still needs stays until that one is finished with.
@@ -124,7 +242,8 @@ export function createSupabaseDriver(client: SupabaseClient): DataDriver {
       .eq("id", id)
       .maybeSingle();
     if (error) throw friendly(error);
-    return data ? rowToOrder(data) : null;
+    const order = data ? rowToOrder(data) : null;
+    return masters ? withPrintFiles(order) : order;
   }
 
   async function getOrderOrThrow(id: string): Promise<Order> {
@@ -182,62 +301,37 @@ export function createSupabaseDriver(client: SupabaseClient): DataDriver {
         if (!cat) return [];
         categoryId = cat.id;
       }
-      let query = client.from("products").select("*").order("created_at", { ascending: false });
+      let query = client.from("products").select(PRODUCT_SELECT).order("created_at", { ascending: false });
       if (opts.activeOnly) query = query.eq("is_active", true);
       if (categoryId) query = query.contains("category_ids", [categoryId]);
       if (opts.q) query = query.ilike("name", `%${opts.q}%`);
       const { data, error } = await query;
       if (error) throw friendly(error);
-      return (data ?? []).map(rowToProduct);
+      return (data ?? []).map(toProduct);
     },
 
     async getProductBySlug(slug) {
       const { data, error } = await client
         .from("products")
-        .select("*")
+        .select(PRODUCT_SELECT)
         .eq("slug", slug)
         .maybeSingle();
       if (error) throw friendly(error);
-      return data ? rowToProduct(data) : null;
+      return data ? toProduct(data) : null;
     },
 
-    async getProductById(id) {
-      const { data, error } = await client
-        .from("products")
-        .select("*")
-        .eq("id", id)
-        .maybeSingle();
-      if (error) throw friendly(error);
-      return data ? rowToProduct(data) : null;
-    },
+    getProductById: getProductRow,
 
     async getProductsByIds(ids) {
       if (ids.length === 0) return [];
-      const { data, error } = await client.from("products").select("*").in("id", ids);
+      const { data, error } = await client.from("products").select(PRODUCT_SELECT).in("id", ids);
       if (error) throw friendly(error);
-      return (data ?? []).map(rowToProduct);
+      return (data ?? []).map(toProduct);
     },
 
-    async createProduct(input: ProductInput) {
-      const { data, error } = await client
-        .from("products")
-        .insert(productToRow(input))
-        .select()
-        .single();
-      if (error) throw friendly(error);
-      return rowToProduct(data);
-    },
+    createProduct: (input: ProductInput) => saveProduct(null, input),
 
-    async updateProduct(id, input) {
-      const { data, error } = await client
-        .from("products")
-        .update(productToRow(input))
-        .eq("id", id)
-        .select()
-        .single();
-      if (error) throw friendly(error);
-      return rowToProduct(data);
-    },
+    updateProduct: (id, input) => saveProduct(id, input),
 
     async deleteProduct(id) {
       const { error } = await client.from("products").delete().eq("id", id);
@@ -286,7 +380,13 @@ export function createSupabaseDriver(client: SupabaseClient): DataDriver {
         custom_ref: item.isCustom ? (item.customRef ?? null) : null,
         custom_spec: item.isCustom ? (item.customSpec ?? null) : null,
         pack_posters: item.packPosters?.length
-          ? item.packPosters.map((p) => ({ name: p.name, image_url: p.imageUrl, inches: p.inches, ...(p.own ? { own: true } : {}) }))
+          ? item.packPosters.map((p) => ({
+              name: p.name,
+              image_url: p.imageUrl,
+              inches: p.inches,
+              ...(p.own ? { own: true } : {}),
+              ...(p.productId ? { product_id: p.productId } : {}),
+            }))
           : null,
       }));
       const { error: itemsError } = await client.from("order_items").insert(items);
@@ -308,7 +408,9 @@ export function createSupabaseDriver(client: SupabaseClient): DataDriver {
         .eq("print_token", token)
         .maybeSingle();
       if (error) throw friendly(error);
-      return data ? rowToOrder(data) : null;
+      // The printing person gets the real print files (the storefront's
+      // service-role client can read product_files; the page proxies them).
+      return withPrintFiles(data ? rowToOrder(data) : null);
     },
 
     async setPrintToken(id: string, token: string | null) {
@@ -325,7 +427,8 @@ export function createSupabaseDriver(client: SupabaseClient): DataDriver {
       if (opts.limit) query = query.limit(opts.limit);
       const { data, error } = await query;
       if (error) throw friendly(error);
-      return (data ?? []).map(rowToOrder);
+      const orders = (data ?? []).map(rowToOrder);
+      return masters ? withPrintFiles(orders) : orders;
     },
 
     async markOrderPaid(id, info = {}) {

@@ -79,6 +79,7 @@ function buildSeedStore(): StoreShape {
       thumbUrl: null,
       tinyUrl: null,
       displayUrl: null,
+      zoomUrl: null,
       createdAt: created,
       updatedAt: created,
     };
@@ -221,6 +222,7 @@ export function createLocalDriver(filePath: string): DataDriver {
         thumbUrl: input.thumbUrl ?? null,
         tinyUrl: input.tinyUrl ?? null,
         displayUrl: input.displayUrl ?? null,
+        zoomUrl: input.zoomUrl ?? null,
         packItems: input.packItems ?? [],
         packSizes: input.packSizes ?? [],
         createdAt: ts,

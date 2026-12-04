@@ -13,6 +13,9 @@ export const metadata: Metadata = {
   },
   description: "Inventory, catalog and order management for StickyPie.",
   robots: { index: false, follow: false },
+  // Pictures load with no Referer, so Cloudflare hotlink protection on the
+  // picture domain (which blocks other sites' Referers) never blocks the admin.
+  referrer: "no-referrer",
   // Served from public/ as-is: Next's app/favicon.ico processing rejects
   // this icon file (its embedded PNGs are RGB, not RGBA).
   icons: {

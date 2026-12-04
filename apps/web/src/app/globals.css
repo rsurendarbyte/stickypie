@@ -1652,12 +1652,13 @@ html[data-view="classic"] .swipe-view-root {
   }
 }
 
-/* Sticker pages: no long-press "Save image" menu or dragging on the sticker's
-   own pictures (other stickers' cards are links and keep theirs). See
-   watchImageSaves in lib/live-catalog.ts. */
-html[data-no-save] img:not(a[href] img) {
+/* Every picture in the shop: no long-press "Save / Download image" menu on
+   phones and no dragging it out (components/image-guard.tsx stops the
+   right-click menu). Sticker pages also count tries (watchImageSaves). */
+img {
   -webkit-touch-callout: none;
   -webkit-user-drag: none;
+  -webkit-user-select: none;
   user-select: none;
 }
 

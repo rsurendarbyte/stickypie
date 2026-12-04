@@ -34,6 +34,7 @@ export function rowToProduct(r: any): Product {
     thumbUrl: r.thumb_url ? onImageHost(r.thumb_url) : null,
     tinyUrl: r.tiny_url ? onImageHost(r.tiny_url) : null,
     displayUrl: r.display_url ? onImageHost(r.display_url) : null,
+    zoomUrl: r.zoom_url ? onImageHost(r.zoom_url) : null,
     tags: r.tags ?? [],
     featured: r.featured,
     // Absent until the 20261021 migration runs — treat as "not new".
@@ -79,6 +80,7 @@ export function rowToItem(r: any): OrderItem {
           imageUrl: onImageHost(String(p.image_url ?? "")),
           inches: Number(p.inches) || 6,
           ...(p.own ? { own: true } : {}),
+          ...(p.product_id ? { productId: String(p.product_id) } : {}),
         }))
       : null,
   };
@@ -145,6 +147,7 @@ export function productToRow(input: Partial<ProductInput>): Record<string, unkno
   if (input.thumbUrl !== undefined) row.thumb_url = input.thumbUrl;
   if (input.tinyUrl !== undefined) row.tiny_url = input.tinyUrl;
   if (input.displayUrl !== undefined) row.display_url = input.displayUrl;
+  if (input.zoomUrl !== undefined) row.zoom_url = input.zoomUrl;
   if (input.tags !== undefined) row.tags = input.tags;
   if (input.featured !== undefined) row.featured = input.featured;
   if (input.isNew !== undefined) row.is_new = input.isNew;
