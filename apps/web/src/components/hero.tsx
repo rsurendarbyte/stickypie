@@ -1467,7 +1467,7 @@ function HeroBuy({
           open
           onClose={() => setTrueSize(false)}
           name={product.name}
-          imageUrl={product.imageUrl}
+          imageUrl={product.zoomUrl ?? product.displayUrl ?? product.imageUrl}
           aspectRatio={product.aspectRatio}
           sizes={sizes}
           size={size}

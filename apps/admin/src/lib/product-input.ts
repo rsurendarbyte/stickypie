@@ -1,6 +1,6 @@
 import { imageAspectFromBytes, withSizePricing, type ProductInputParsed } from "@stickypie/shared";
 import { imageSrc } from "./img";
-import { makeDisplay, makeThumb, makeTiny } from "./thumbs";
+import { makeDisplay, makeThumb, makeTiny, makeZoom, secureMaster } from "./thumbs";
 
 /** Reads the artwork's width / height from the image file header. */
 export async function fetchImageAspect(imageUrl: string): Promise<number | null> {
@@ -26,32 +26,52 @@ export async function fetchImageAspect(imageUrl: string): Promise<number | null>
  */
 export async function prepareProductInput<T extends Partial<ProductInputParsed>>(
   input: T,
-  existing?: { imageUrl: string; thumbUrl: string | null; tinyUrl?: string | null; displayUrl?: string | null } | null
-): Promise<T> {
-  let next = withSizePricing(input);
+  existing?: {
+    imageUrl: string;
+    slug?: string;
+    thumbUrl: string | null;
+    tinyUrl?: string | null;
+    displayUrl?: string | null;
+    zoomUrl?: string | null;
+  } | null
+): Promise<T & { masterSourceUrl?: string | null }> {
+  let next: T & { masterSourceUrl?: string | null } = withSizePricing(input);
   if (next.imageUrl && next.aspectRatio == null) {
     next = { ...next, aspectRatio: await fetchImageAspect(next.imageUrl) };
   }
+  const sameImage = !!next.imageUrl && existing?.imageUrl === next.imageUrl;
+  // The print file moves to a private address before it's saved (product_files);
+  // the shop only ever gets the smaller pictures made below.
+  if (next.imageUrl) {
+    const secured = await secureMaster(next.imageUrl);
+    if (secured.source) next = { ...next, imageUrl: secured.url, masterSourceUrl: secured.source };
+  }
   const imageUrl = next.imageUrl;
+  const name = next.slug ?? existing?.slug ?? null;
   if (imageUrl) {
-    const sameImage = existing?.imageUrl === imageUrl;
     if (sameImage && existing?.thumbUrl) {
       const { thumbUrl: _keep, ...rest } = next;
-      next = rest as T;
+      next = rest as typeof next;
     } else {
-      next = { ...next, thumbUrl: await makeThumb(imageUrl) };
+      next = { ...next, thumbUrl: await makeThumb(imageUrl, name) };
     }
     if (sameImage && existing?.tinyUrl) {
       const { tinyUrl: _keep, ...rest } = next;
-      next = rest as T;
+      next = rest as typeof next;
     } else {
-      next = { ...next, tinyUrl: await makeTiny(imageUrl) };
+      next = { ...next, tinyUrl: await makeTiny(imageUrl, name) };
     }
     if (sameImage && existing?.displayUrl) {
       const { displayUrl: _keep, ...rest } = next;
-      next = rest as T;
+      next = rest as typeof next;
     } else {
-      next = { ...next, displayUrl: await makeDisplay(imageUrl) };
+      next = { ...next, displayUrl: await makeDisplay(imageUrl, name) };
+    }
+    if (sameImage && existing?.zoomUrl) {
+      const { zoomUrl: _keep, ...rest } = next;
+      next = rest as typeof next;
+    } else {
+      next = { ...next, zoomUrl: await makeZoom(imageUrl, name) };
     }
   }
   return next;

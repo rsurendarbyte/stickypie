@@ -52,12 +52,14 @@ export async function recordJourney(opts: RecordOptions): Promise<Buffer> {
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1080, height: 1920, deviceScaleFactor: 1, mobile: true });
     await page.setUserAgent("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 StickyPieReel");
     await page.evaluateOnNewDocument(() => {
-      const fix = () =>
+      // no named inner functions here: run from the command line (tsx), they get
+      // wrapped in a __name() helper the page doesn't have and this whole script dies
+      new MutationObserver(() =>
         document.querySelectorAll("meta[name=viewport]").forEach((m) => {
           const meta = m as HTMLMetaElement;
           if (!meta.content.includes("width=360")) meta.content = "width=360, initial-scale=3, maximum-scale=3, user-scalable=no";
-        });
-      new MutationObserver(fix).observe(document, { childList: true, subtree: true });
+        })
+      ).observe(document, { childList: true, subtree: true });
       // the shop's own "install the app" card would sit over the video
       try {
         localStorage.setItem("sp-reel", "1");

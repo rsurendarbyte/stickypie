@@ -26,6 +26,8 @@ export type Product = {
   tinyUrl: string | null;
   /** Mid-size WebP for the hero and product page (made by the admin); null → use imageUrl. */
   displayUrl: string | null;
+  /** Watermarked WebP for the zoom views; null → use displayUrl. */
+  zoomUrl: string | null;
   tags: string[];
   featured: boolean;
   /** Shows the "NEW" badge on the storefront (set by hand in the admin). */
@@ -101,6 +103,8 @@ export type PackPoster = {
   inches: number;
   /** A picture the shopper added themselves, not one of ours. */
   own?: boolean;
+  /** Our poster's product id (orders from 2026-12 on): the admin finds its print file by it. */
+  productId?: string;
 };
 
 export type CustomerInfo = {
@@ -194,6 +198,9 @@ export type ProductInput = {
   thumbUrl?: string | null;
   tinyUrl?: string | null;
   displayUrl?: string | null;
+  zoomUrl?: string | null;
+  /** Admin only: the public address a master was copied from (kept to delete it later). */
+  masterSourceUrl?: string | null;
 };
 
 export type CategoryInput = {

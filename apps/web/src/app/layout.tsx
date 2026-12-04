@@ -17,6 +17,7 @@ import CartShell from "@/components/cart-shell";
 import SiteChrome from "@/components/site-chrome";
 import NavTracker from "@/components/nav-tracker";
 import VersionCheck from "@/components/version-check";
+import ImageGuard from "@/components/image-guard";
 import VisitorCount from "@/components/visitor-count";
 import AuthCookieSync from "@/components/auth-cookie-sync";
 import { META_PIXEL_SCRIPT, PRIVATE_URL_SCRIPT } from "@/lib/meta-pixel";
@@ -118,6 +119,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ConfirmProvider>
         <CartProvider>
           <VersionCheck />
+          <ImageGuard />
           <VisitorCount />
           <NavTracker />
           <AuthCookieSync />

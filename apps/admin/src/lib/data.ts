@@ -22,7 +22,7 @@ function localDriver(): DataDriver {
  */
 export async function getAdminDriver(): Promise<DataDriver> {
   if (!supabaseConfigured()) return localDriver();
-  return createSupabaseDriver(await createServerSupabase());
+  return createSupabaseDriver(await createServerSupabase(), { masters: true });
 }
 
 /**

@@ -222,7 +222,7 @@ export async function POST(req: Request) {
     const sizesOf = packPosterSizes(product);
     const posters = product.packItems.flatMap((id, i) => {
       const p = packPosters.get(id);
-      return p ? [{ name: p.name, imageUrl: p.imageUrl, inches: sizesOf[i] }] : [];
+      return p ? [{ name: p.name, imageUrl: p.imageUrl, inches: sizesOf[i], productId: p.id }] : [];
     });
     if (product.packItems.length > 0 && posters.length === 0) {
       return NextResponse.json(
@@ -304,7 +304,7 @@ export async function POST(req: Request) {
       );
     }
     const found = new Map((await driver.getProductsByIds(spec.posters.filter((id) => !isOwnPoster(id)))).map((p) => [p.id, p]));
-    const posters: { name: string; imageUrl: string; inches: number; own?: boolean }[] = [];
+    const posters: { name: string; imageUrl: string; inches: number; own?: boolean; productId?: string }[] = [];
     let price = 0;
     for (const [i, id] of spec.posters.entries()) {
       const inches = spots[i];
@@ -330,7 +330,8 @@ export async function POST(req: Request) {
           { status: 409 }
         );
       }
-      posters.push({ name: poster.name, imageUrl: poster.imageUrl, inches });
+      // the id lets the admin and print jobs find this poster's private print file
+      posters.push({ name: poster.name, imageUrl: poster.imageUrl, inches, productId: poster.id });
       price += priced.price;
     }
     orderItems.push({

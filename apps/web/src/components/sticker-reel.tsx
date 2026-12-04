@@ -679,13 +679,14 @@ function ReelItem({
         </button>
       </LabelModal>
 
-      {pack && <ImageZoom open={zoom} onClose={() => setZoom(false)} src={product.imageUrl} title={product.name} ratio={product.aspectRatio ?? undefined} />}
+      {pack && <ImageZoom open={zoom} onClose={() => setZoom(false)} src={product.zoomUrl ?? product.displayUrl ?? product.imageUrl} title={product.name} ratio={product.aspectRatio ?? undefined} />}
       {trueSize && !pack && (
         <TrueSizePreview
           open
           onClose={() => setTrueSize(false)}
           name={product.name}
-          imageUrl={product.imageUrl}
+          // the watermarked zoom picture, but a puzzle stays clean
+          imageUrl={(finish === "puzzle" ? null : product.zoomUrl) ?? product.displayUrl ?? product.imageUrl}
           aspectRatio={product.aspectRatio}
           sizes={finish === "puzzle" ? sizes.map((s) => ({ ...s, inches: puzzleBuildInches(s.inches) })) : sizes}
           size={finish === "puzzle" && size !== null ? puzzleBuildInches(size) : size}

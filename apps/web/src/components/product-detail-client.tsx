@@ -535,13 +535,14 @@ export default function ProductDetailClient({
       <ProductReviews productId={product.id} />
 
       {isPack && (
-        <ImageZoom open={zoom} onClose={() => setZoom(false)} src={product.imageUrl} title={product.name} ratio={product.aspectRatio ?? undefined} />
+        <ImageZoom open={zoom} onClose={() => setZoom(false)} src={product.zoomUrl ?? product.displayUrl ?? product.imageUrl} title={product.name} ratio={product.aspectRatio ?? undefined} />
       )}
       <TrueSizePreview
         open={trueSize && !isPack}
         onClose={() => setTrueSize(false)}
         name={product.name}
-        imageUrl={product.imageUrl}
+        // the watermarked zoom picture, but a puzzle stays clean
+        imageUrl={(isPuzzle ? null : product.zoomUrl) ?? product.displayUrl ?? product.imageUrl}
         aspectRatio={product.aspectRatio}
         sizes={isPuzzle ? sizes.map((s) => ({ ...s, inches: puzzleBuildInches(s.inches) })) : sizes}
         size={isPuzzle && size !== null ? puzzleBuildInches(size) : size}
