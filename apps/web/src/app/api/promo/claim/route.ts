@@ -63,7 +63,7 @@ export async function POST(req: Request) {
 
   const customer = { ...parsed.data.customer, email: parsed.data.customer.email.toLowerCase() };
   const where = await checkIndianAddress(customer.pincode, customer.state);
-  if (!where.ok) return NextResponse.json({ error: where.error }, { status: 400 });
+  if (!where.ok) return NextResponse.json({ error: where.error, code: "outside_india" }, { status: 400 });
 
   const code = promoCode(promo.slug);
   if (await driver.discountCodeUsed(code, customer)) {

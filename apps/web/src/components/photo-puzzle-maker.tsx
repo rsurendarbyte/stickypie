@@ -64,7 +64,7 @@ export default function PhotoPuzzlePage() {
     const q = new URLSearchParams(window.location.search);
     const slug = q.get("promo");
     // the partner's poster comes in the link: ?img= (or ?image=), or the id of one it uploaded: ?poster=
-    setPromo(slug ? { slug, img: q.get("img") ?? q.get("image"), poster: q.get("poster") } : null);
+    setPromo(slug ? { slug, img: q.get("src") ?? q.get("img") ?? q.get("image"), poster: q.get("poster") } : null);
     // the page's own heading is about bringing a photo; a winner gets the promo's
     const head = document.getElementById("photo-puzzle-head");
     if (slug && head) head.hidden = true;
