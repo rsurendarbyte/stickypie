@@ -59,18 +59,18 @@ async function pictureFromLink(link: string): Promise<Blob> {
 
 /** /photo-puzzle, or a partner's free poster with ?promo=<slug>. */
 export default function PhotoPuzzlePage() {
-  const [promo, setPromo] = useState<{ slug: string; img: string | null } | null | undefined>(undefined);
+  const [promo, setPromo] = useState<{ slug: string; img: string | null; poster: string | null } | null | undefined>(undefined);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const slug = q.get("promo");
-    // the partner's poster comes in the link: ?img= (or ?poster= / ?image=)
-    setPromo(slug ? { slug, img: q.get("img") ?? q.get("poster") ?? q.get("image") } : null);
+    // the partner's poster comes in the link: ?img= (or ?image=), or the id of one it uploaded: ?poster=
+    setPromo(slug ? { slug, img: q.get("img") ?? q.get("image"), poster: q.get("poster") } : null);
     // the page's own heading is about bringing a photo; a winner gets the promo's
     const head = document.getElementById("photo-puzzle-head");
     if (slug && head) head.hidden = true;
   }, []);
   if (promo === undefined) return null;
-  return promo ? <PromoClaim slug={promo.slug} img={promo.img} /> : <PhotoPuzzleMaker />;
+  return promo ? <PromoClaim slug={promo.slug} img={promo.img} poster={promo.poster} /> : <PhotoPuzzleMaker />;
 }
 
 function PhotoPuzzleMaker() {

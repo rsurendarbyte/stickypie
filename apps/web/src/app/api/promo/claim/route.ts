@@ -19,11 +19,14 @@ import { GUEST_ORDERS_COOKIE, guestCookieOptions, withGuestOrder } from "@/lib/g
 import { checkIndianAddress } from "@/lib/india-address";
 import { UploadError, storeCustomFile } from "@/lib/custom-files";
 import { LinkError, pictureFromLink, pictureSize } from "@/lib/link-picture";
+import { deletePartnerPosters, readPartnerPoster } from "@/lib/partner-posters";
 
 const claimSchema = z.object({
   slug: z.string().trim().toLowerCase().max(40),
   /** The poster address from the partner's link. */
   img: z.string().trim().max(2000).optional(),
+  /** Or the id of a poster the partner uploaded (/api/partner-posters). */
+  poster: z.string().trim().max(64).optional(),
   customer: customerSchema,
 });
 /** Partner posters are kept up to this size (12×18 print). */
@@ -45,7 +48,15 @@ export async function POST(req: Request) {
   const promo = (await driver.getPromos()).find((p) => p.slug === parsed.data.slug && p.active);
   if (!promo) return NextResponse.json({ error: "This offer has ended." }, { status: 404 });
 
-  const poster = promoPoster(promo, parsed.data.img);
+  const uploadedId = parsed.data.poster;
+  const uploaded = uploadedId ? await readPartnerPoster(promo.slug, uploadedId) : null;
+  if (uploadedId && !uploaded) {
+    return NextResponse.json(
+      { error: `This sticker link has expired. Open the offer again from your ${promo.partner} result page.` },
+      { status: 410 }
+    );
+  }
+  const poster = uploaded ? "uploaded" : promoPoster(promo, parsed.data.img);
   if (!poster) {
     return NextResponse.json({ error: `This poster isn't from ${promo.partner}. Please open the link from ${promo.partner} again.` }, { status: 400 });
   }
@@ -67,7 +78,17 @@ export async function POST(req: Request) {
   // A sticker keeps the poster's own shape, read from the file (tall 9:16 if unknown).
   let imageUrl = poster;
   let aspect = 9 / 16;
-  if (parsed.data.img || promo.reward === "sticker") {
+  if (uploaded) {
+    // the partner's upload becomes this order's print file; the private copy goes
+    try {
+      const size = pictureSize(uploaded.bytes);
+      if (size && size.width > 0 && size.height > 0) aspect = size.width / size.height;
+      imageUrl = (await storeCustomFile(new File([uploaded.bytes as BlobPart], "poster", { type: uploaded.type }), "promo-posters", POSTER_MAX_BYTES)).url;
+    } catch (err) {
+      console.error("[promo claim] uploaded poster", err);
+      return NextResponse.json({ error: "Couldn't keep your poster. Please try again in a moment." }, { status: 502 });
+    }
+  } else if (parsed.data.img || promo.reward === "sticker") {
     try {
       const { bytes, type } = await pictureFromLink(poster);
       const size = pictureSize(bytes);
@@ -117,6 +138,7 @@ export async function POST(req: Request) {
     paymentProvider: "simulator",
     userId: null,
   });
+  if (uploaded) await deletePartnerPosters([`${promo.slug}/${uploadedId}`]);
   await driver.markOrderPaid(order.id, { note: `Free poster from ${promo.partner} (${code}), nothing to pay` });
 
   const res = NextResponse.json({ orderId: order.id });

@@ -18,7 +18,7 @@ type Form = typeof EMPTY;
  * puzzle and claims it free (12×18, shipping free) with just their address.
  * Only this poster is free, once per phone and email (checked on the server).
  */
-export default function PromoClaim({ slug, img }: { slug: string; img: string | null }) {
+export default function PromoClaim({ slug, img, poster: uploaded = null }: { slug: string; img: string | null; poster?: string | null }) {
   const [promo, setPromo] = useState<Promo | null>(null);
   const [ended, setEnded] = useState<string | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
@@ -27,7 +27,8 @@ export default function PromoClaim({ slug, img }: { slug: string; img: string | 
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/promo?slug=${encodeURIComponent(slug)}${img ? `&img=${encodeURIComponent(img)}` : ""}`)
+    const which = uploaded ? `&poster=${encodeURIComponent(uploaded)}` : img ? `&img=${encodeURIComponent(img)}` : "";
+    fetch(`/api/promo?slug=${encodeURIComponent(slug)}${which}`)
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (res.ok) setPromo(data);
@@ -35,7 +36,7 @@ export default function PromoClaim({ slug, img }: { slug: string; img: string | 
       })
       .catch(() => setEnded("Couldn't open the offer. Check your connection and try again."));
     journey("promo_open", { promo: slug });
-  }, [slug, img]);
+  }, [slug, img, uploaded]);
 
   const set = (key: keyof Form) => (e: { target: { value: string } }) => {
     const value = e.target.value;
@@ -63,7 +64,7 @@ export default function PromoClaim({ slug, img }: { slug: string; img: string | 
     const res = await fetch("/api/promo/claim", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug: promo.slug, ...(img ? { img } : {}), customer: parsed.data }),
+      body: JSON.stringify({ slug: promo.slug, ...(uploaded ? { poster: uploaded } : img ? { img } : {}), customer: parsed.data }),
     }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
     if (!res?.ok || !data.orderId) {
