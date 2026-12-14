@@ -554,6 +554,17 @@ export function createSupabaseDriver(client: SupabaseClient, options: SupabaseDr
       return data?.length ?? 0;
     },
 
+    async discountCodeTaken(code) {
+      const { data, error } = await client
+        .from("orders")
+        .select("id")
+        .eq("discount_code", code)
+        .in("status", ["paid", "packed", "shipped", "delivered"])
+        .limit(1);
+      if (error) throw friendly(error);
+      return (data?.length ?? 0) > 0;
+    },
+
     async discountCodeUsed(code, by) {
       // Exact email match, any case (\ % _ escaped, so an email with "_" still
       // finds its own orders), or the same last 10 phone digits.
