@@ -15,5 +15,5 @@ export async function GET(req: Request) {
   if (!image) {
     return NextResponse.json({ error: `This poster isn't from ${promo.partner}. Please open the link from ${promo.partner} again.` }, { status: 400 });
   }
-  return NextResponse.json({ slug: promo.slug, partner: promo.partner, image }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ slug: promo.slug, partner: promo.partner, image, reward: promo.reward }, { headers: { "Cache-Control": "no-store" } });
 }

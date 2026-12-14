@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   PROMO_CARD_INCHES,
-  PROMO_VALUE,
+  PROMO_STICKER_INCHES,
   PUZZLE_CARDS,
   customerSchema,
   finishLabel,
@@ -10,6 +10,7 @@ import {
   gstOnTop,
   promoCode,
   promoPoster,
+  promoValue,
   puzzleBuildInches,
   sizeLabel,
 } from "@stickypie/shared";
@@ -17,7 +18,7 @@ import { getDriver } from "@/lib/data";
 import { GUEST_ORDERS_COOKIE, guestCookieOptions, withGuestOrder } from "@/lib/guest-order";
 import { checkIndianAddress } from "@/lib/india-address";
 import { UploadError, storeCustomFile } from "@/lib/custom-files";
-import { LinkError, pictureFromLink } from "@/lib/link-picture";
+import { LinkError, pictureFromLink, pictureSize } from "@/lib/link-picture";
 
 const claimSchema = z.object({
   slug: z.string().trim().toLowerCase().max(40),
@@ -29,8 +30,9 @@ const claimSchema = z.object({
 const POSTER_MAX_BYTES = 12 * 1024 * 1024;
 
 /**
- * A partner's winner claims the free poster: the partner's poster as a 12×18
- * puzzle poster, shipping free, nothing to pay. One claim per phone and email
+ * A partner's winner claims the free poster: the partner's poster as a 4″
+ * poster sticker (its own shape, uncropped) or a 12×18 puzzle poster, shipping
+ * free, nothing to pay. One claim per phone and email
  * per promotion (the order carries code FREE-<SLUG>). The order is paid at
  * once (₹0) and opens like a guest order.
  */
@@ -62,12 +64,18 @@ export async function POST(req: Request) {
 
   // The partner's poster is copied to our storage now, so it's there to print
   // even if the partner's site changes later.
+  // A sticker keeps the poster's own shape, read from the file (tall 9:16 if unknown).
   let imageUrl = poster;
-  if (parsed.data.img) {
+  let aspect = 9 / 16;
+  if (parsed.data.img || promo.reward === "sticker") {
     try {
       const { bytes, type } = await pictureFromLink(poster);
-      const stored = await storeCustomFile(new File([bytes as BlobPart], "poster", { type }), "promo-posters", POSTER_MAX_BYTES);
-      imageUrl = stored.url;
+      const size = pictureSize(bytes);
+      if (size && size.width > 0 && size.height > 0) aspect = size.width / size.height;
+      if (parsed.data.img) {
+        const stored = await storeCustomFile(new File([bytes as BlobPart], "poster", { type }), "promo-posters", POSTER_MAX_BYTES);
+        imageUrl = stored.url;
+      }
     } catch (err) {
       console.error("[promo claim] poster", err);
       const message = err instanceof LinkError || err instanceof UploadError ? err.message : "";
@@ -80,25 +88,29 @@ export async function POST(req: Request) {
 
   const settings = await driver.getSettings();
   const gst = gstOnTop(settings, 0, 0);
+  const value = promoValue(promo.reward);
+  const line =
+    promo.reward === "sticker"
+      ? {
+          name: `${promo.partner} poster · Free poster sticker`,
+          sizeInches: PROMO_STICKER_INCHES,
+          // the whole poster, its own shape: "4″ — 2.25 × 4 in · Poster sticker"
+          sizeLabel: `${sizeLabel(PROMO_STICKER_INCHES, aspect)} · Poster sticker (whole poster, no crop)`,
+        }
+      : {
+          name: `${promo.partner} poster · Free puzzle poster`,
+          sizeInches: PROMO_CARD_INCHES,
+          // "Puzzle poster" in the label: the admin prints it as the 9 cards
+          sizeLabel: `${PUZZLE_CARDS} cards × ${sizeLabel(PROMO_CARD_INCHES, 2 / 3)} · builds ${formatDimensions(puzzleBuildInches(PROMO_CARD_INCHES), 2 / 3)} · ${finishLabel("puzzle")}`,
+        };
   const order = await driver.createOrder({
     customer,
-    items: [
-      {
-        productId: null,
-        name: `${promo.partner} poster · Free puzzle poster`,
-        unitPrice: PROMO_VALUE,
-        quantity: 1,
-        imageUrl,
-        sizeInches: PROMO_CARD_INCHES,
-        // "Puzzle poster" in the label: the admin prints it as the 9 cards
-        sizeLabel: `${PUZZLE_CARDS} cards × ${sizeLabel(PROMO_CARD_INCHES, 2 / 3)} · builds ${formatDimensions(puzzleBuildInches(PROMO_CARD_INCHES), 2 / 3)} · ${finishLabel("puzzle")}`,
-      },
-    ],
-    subtotal: PROMO_VALUE,
+    items: [{ productId: null, unitPrice: value, quantity: 1, imageUrl, ...line }],
+    subtotal: value,
     shippingFee: 0,
     gstAmount: gst.amount,
     gstRate: gst.rate,
-    discountAmount: PROMO_VALUE,
+    discountAmount: value,
     discountCode: code,
     total: 0,
     paymentProvider: "simulator",
