@@ -32,6 +32,11 @@ export const PROMO_VALUE = 350;
 export const PROMO_STICKER_INCHES = 4;
 /** Its list price, shown crossed out and taken off as the discount. */
 export const PROMO_STICKER_VALUE = 49;
+/**
+ * A poster sticker that isn't free: the free one is already claimed (one per phone and email), or the
+ * partner says the mobile number isn't on that crew's booking. This price + shipping (+ GST, as every order).
+ */
+export const PROMO_STICKER_PAID_PRICE = 150;
 /** List price of a promotion's reward. */
 export const promoValue = (reward: PromoReward) => (reward === "sticker" ? PROMO_STICKER_VALUE : PROMO_VALUE);
 /** How the reward reads to the winner. */

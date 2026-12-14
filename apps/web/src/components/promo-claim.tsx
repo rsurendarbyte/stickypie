@@ -8,6 +8,10 @@ import { PlayPuzzle } from "./photo-puzzle-maker";
 import PageLink from "./page-link";
 import { lookupPincode } from "@/lib/pincode";
 import { journey } from "@/lib/journey";
+import { openPayment } from "@/lib/open-payment";
+
+/** The sticker isn't free (already claimed, or the number isn't on the crew): what another one costs. */
+type PaidOffer = { code: string; message: string; price: number; shipping: number; gst: number; total: number };
 
 type Promo = { slug: string; partner: string; image: string; reward: PromoReward };
 const EMPTY = { name: "", phone: "", email: "", address1: "", address2: "", city: "", state: "", pincode: "" };
@@ -19,13 +23,24 @@ const NOT_INDIA = "We deliver only within India. Please enter a valid Indian PIN
  * puzzle and claims it free (12×18, shipping free) with just their address.
  * Only this poster is free, once per phone and email (checked on the server).
  */
-export default function PromoClaim({ slug, img, poster: uploaded = null }: { slug: string; img: string | null; poster?: string | null }) {
+export default function PromoClaim({
+  slug,
+  img,
+  poster: uploaded = null,
+  crew = null,
+}: {
+  slug: string;
+  img: string | null;
+  poster?: string | null;
+  crew?: string | null;
+}) {
   const [promo, setPromo] = useState<Promo | null>(null);
   const [ended, setEnded] = useState<string | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [offer, setOffer] = useState<PaidOffer | null>(null);
 
   useEffect(() => {
     const which = uploaded ? `&poster=${encodeURIComponent(uploaded)}` : img ? `&img=${encodeURIComponent(img)}` : "";
@@ -43,6 +58,8 @@ export default function PromoClaim({ slug, img, poster: uploaded = null }: { slu
     const value = e.target.value;
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((all) => ({ ...all, [key]: undefined }));
+    // a different number or email may be the crew's: ask again for free
+    if (key === "phone" || key === "email" || key === "pincode") setOffer(null);
     if (key === "pincode" && /^[1-9]\d{5}$/.test(value)) {
       void lookupPincode(value).then((pin) => {
         if (pin.status === "ok") {
@@ -55,8 +72,8 @@ export default function PromoClaim({ slug, img, poster: uploaded = null }: { slu
     }
   };
 
-  async function claim(e: React.FormEvent) {
-    e.preventDefault();
+  async function claim(e: React.FormEvent | null, pay = false) {
+    e?.preventDefault();
     if (busy || !promo) return;
     const parsed = customerSchema.safeParse(form);
     if (!parsed.success) {
@@ -76,9 +93,36 @@ export default function PromoClaim({ slug, img, poster: uploaded = null }: { slu
     const res = await fetch("/api/promo/claim", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug: promo.slug, ...(uploaded ? { poster: uploaded } : img ? { img } : {}), customer: parsed.data }),
+      body: JSON.stringify({
+        slug: promo.slug,
+        ...(uploaded ? { poster: uploaded } : img ? { img } : {}),
+        ...(crew ? { crew } : {}),
+        ...(pay ? { pay: true } : {}),
+        customer: parsed.data,
+      }),
     }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
+    if (res?.status === 402 && typeof data.total === "number") {
+      // not free: say why and offer one at the paid price
+      setBusy(false);
+      setOffer({ code: data.code, message: data.error, price: data.price, shipping: data.shipping, gst: data.gst, total: data.total });
+      journey("promo_paid_offer", { promo: promo.slug, why: data.code });
+      return;
+    }
+    if (res?.ok && pay && data.mode) {
+      journey("promo_paid_start", { promo: promo.slug }, { now: true });
+      try {
+        await openPayment(
+          data,
+          (url) => window.location.assign(url),
+          (orderId) => window.location.assign(`/order/${orderId}`),
+        );
+      } catch (err) {
+        setBusy(false);
+        setError(err instanceof Error ? err.message : "Couldn't open the payment. Please try again.");
+      }
+      return;
+    }
     if (!res?.ok || !data.orderId) {
       setBusy(false);
       if (data.code === "outside_india" && typeof data.error === "string") {
@@ -141,7 +185,15 @@ export default function PromoClaim({ slug, img, poster: uploaded = null }: { slu
 
   if (promo.reward === "sticker") {
     return (
-      <StickerReel src={promo.image} partner={promo.partner} onSubmit={claim} busy={busy} error={error}>
+      <StickerReel
+        src={promo.image}
+        partner={promo.partner}
+        onSubmit={(e) => claim(e)}
+        busy={busy}
+        error={error}
+        offer={offer}
+        onPay={() => claim(null, true)}
+      >
         {fields}
       </StickerReel>
     );
@@ -338,6 +390,8 @@ function StickerReel({
   onSubmit,
   busy,
   error,
+  offer,
+  onPay,
   children,
 }: {
   src: string;
@@ -345,13 +399,15 @@ function StickerReel({
   onSubmit: (e: React.FormEvent) => void;
   busy: boolean;
   error: string | null;
+  offer: PaidOffer | null;
+  onPay: () => void;
   children: React.ReactNode;
 }) {
   const [sheet, setSheet] = useState(false);
-  // an error from the claim shows in the sheet, so it opens again
+  // an error or a paid offer from the claim shows in the sheet, so it opens again
   useEffect(() => {
-    if (error) setSheet(true);
-  }, [error]);
+    if (error || offer) setSheet(true);
+  }, [error, offer]);
   useEffect(() => {
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -383,10 +439,29 @@ function StickerReel({
       </div>
       {children}
       {error && <p className="mt-3 rounded-lg bg-brand/10 px-3 py-2 text-sm font-semibold text-brand">{error}</p>}
-      <button type="submit" disabled={busy} className="peel-btn peel-btn--brand mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-bold">
-        {busy && <Loader2 className="size-4 animate-spin" />} Send my free sticker
-      </button>
-      <p className="mt-2 text-center text-[11px] text-fog">One per person · nothing to pay</p>
+      {offer ? (
+        <div className="mt-4 rounded-2xl border-2 border-brand bg-brand/5 p-3">
+          <p className="font-display text-base font-bold">{offer.code === "already_claimed" ? "Already claimed" : "Not this crew's number"}</p>
+          <p className="mt-0.5 text-xs text-fog">{offer.message}</p>
+          <p className="mt-2 text-sm font-semibold">Want {offer.code === "already_claimed" ? "another one" : "it anyway"}? You can buy it.</p>
+          <dl className="mt-1.5 space-y-0.5 text-xs text-fog">
+            <div className="flex justify-between"><dt>{PROMO_STICKER_INCHES}″ poster sticker</dt><dd>{formatINR(offer.price)}</dd></div>
+            <div className="flex justify-between"><dt>Shipping</dt><dd>{formatINR(offer.shipping)}</dd></div>
+            {offer.gst > 0 && <div className="flex justify-between"><dt>GST</dt><dd>{formatINR(offer.gst)}</dd></div>}
+            <div className="flex justify-between border-t border-line pt-1 text-sm font-bold text-snow"><dt>Total</dt><dd>{formatINR(offer.total)}</dd></div>
+          </dl>
+          <button type="button" disabled={busy} onClick={onPay} className="peel-btn peel-btn--brand mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-bold">
+            {busy && <Loader2 className="size-4 animate-spin" />} Buy it for {formatINR(offer.total)}
+          </button>
+        </div>
+      ) : (
+        <>
+          <button type="submit" disabled={busy} className="peel-btn peel-btn--brand mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-bold">
+            {busy && <Loader2 className="size-4 animate-spin" />} Send my free sticker
+          </button>
+          <p className="mt-2 text-center text-[11px] text-fog">One per person · nothing to pay</p>
+        </>
+      )}
     </form>
   );
 

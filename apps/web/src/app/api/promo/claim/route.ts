@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   PROMO_CARD_INCHES,
   PROMO_STICKER_INCHES,
+  PROMO_STICKER_PAID_PRICE,
   PUZZLE_CARDS,
   customerSchema,
   finishLabel,
@@ -12,6 +13,7 @@ import {
   promoPoster,
   promoValue,
   puzzleBuildInches,
+  shippingFor,
   sizeLabel,
 } from "@stickypie/shared";
 import { getDriver } from "@/lib/data";
@@ -20,6 +22,9 @@ import { checkIndianAddress } from "@/lib/india-address";
 import { UploadError, storeCustomFile } from "@/lib/custom-files";
 import { LinkError, pictureFromLink, pictureSize } from "@/lib/link-picture";
 import { deletePartnerPosters, readPartnerPoster } from "@/lib/partner-posters";
+import { crewPhone } from "@/lib/partner-crew";
+import { checkoutGateway, paymentSimulatorAllowed } from "@/lib/mode";
+import { openNewPayment } from "@/lib/pay-session";
 
 const claimSchema = z.object({
   slug: z.string().trim().toLowerCase().max(40),
@@ -27,6 +32,10 @@ const claimSchema = z.object({
   img: z.string().trim().max(2000).optional(),
   /** Or the id of a poster the partner uploaded (/api/partner-posters). */
   poster: z.string().trim().max(64).optional(),
+  /** The partner's crew in the link: the sticker is free only for a mobile number on its booking (partner-crew). */
+  crew: z.string().trim().max(64).optional(),
+  /** Pay for it (PROMO_STICKER_PAID_PRICE + shipping) when it isn't free: sent after the shopper agrees. */
+  pay: z.boolean().optional(),
   customer: customerSchema,
 });
 /** Partner posters are kept up to this size (12×18 print). */
@@ -38,6 +47,11 @@ const POSTER_MAX_BYTES = 12 * 1024 * 1024;
  * free, nothing to pay. One claim per phone and email
  * per promotion (the order carries code FREE-<SLUG>). The order is paid at
  * once (₹0) and opens like a guest order.
+ *
+ * A poster sticker that isn't free (this phone or email already claimed one, or
+ * the partner says the number isn't on the crew's booking) answers 402 with the
+ * price; sent again with pay: true it's an ordinary paid order of
+ * PROMO_STICKER_PAID_PRICE + shipping (+ GST) and answers the payment to open.
  */
 export async function POST(req: Request) {
   const parsed = claimSchema.safeParse(await req.json().catch(() => null));
@@ -66,11 +80,37 @@ export async function POST(req: Request) {
   if (!where.ok) return NextResponse.json({ error: where.error, code: "outside_india" }, { status: 400 });
 
   const code = promoCode(promo.slug);
-  if (await driver.discountCodeUsed(code, customer)) {
+  const claimed = await driver.discountCodeUsed(code, customer);
+  const crew = promo.reward === "sticker" ? await crewPhone(promo.slug, parsed.data.crew, customer.phone) : "unknown";
+  const free = !claimed && crew !== "no_match";
+  if (!free && promo.reward !== "sticker") {
     return NextResponse.json(
       { error: "You've already claimed this free poster. It's one per person.", code: "already_claimed" },
       { status: 409 }
     );
+  }
+  const settings = await driver.getSettings();
+  const shippingFee = free ? 0 : shippingFor(settings, customer.pincode, customer.state).fee;
+  if (!free && !parsed.data.pay) {
+    const gst = gstOnTop(settings, PROMO_STICKER_PAID_PRICE, shippingFee);
+    return NextResponse.json(
+      {
+        code: claimed ? "already_claimed" : "not_on_crew",
+        error: claimed
+          ? "You've already claimed your free sticker. It's one per person."
+          : `This mobile number isn't on this crew's booking with ${promo.partner}. The free sticker is for the driver, co-driver or the person who booked: use that number.`,
+        price: PROMO_STICKER_PAID_PRICE,
+        shipping: shippingFee,
+        gst: gst.amount,
+        total: PROMO_STICKER_PAID_PRICE + shippingFee + gst.amount,
+      },
+      { status: 402 }
+    );
+  }
+  const provider = free ? "simulator" : checkoutGateway(settings.paymentGateway) ?? (paymentSimulatorAllowed() ? "simulator" : null);
+  if (!provider) {
+    console.error("[promo claim] No payment gateway keys are configured on the production site.");
+    return NextResponse.json({ error: "Payments are temporarily unavailable. Please try again soon." }, { status: 503 });
   }
 
   // The partner's poster is copied to our storage now, so it's there to print
@@ -107,13 +147,11 @@ export async function POST(req: Request) {
     }
   }
 
-  const settings = await driver.getSettings();
-  const gst = gstOnTop(settings, 0, 0);
   const value = promoValue(promo.reward);
   const line =
     promo.reward === "sticker"
       ? {
-          name: `${promo.partner} poster · Free poster sticker`,
+          name: `${promo.partner} poster · ${free ? "Free poster sticker" : "Poster sticker"}`,
           sizeInches: PROMO_STICKER_INCHES,
           // the whole poster, its own shape: "4″ — 2.25 × 4 in · Poster sticker"
           // printed as the shopper saw it: a white die-cut border (4% of the width) round the uncropped poster
@@ -125,6 +163,42 @@ export async function POST(req: Request) {
           // "Puzzle poster" in the label: the admin prints it as the 9 cards
           sizeLabel: `${PUZZLE_CARDS} cards × ${sizeLabel(PROMO_CARD_INCHES, 2 / 3)} · builds ${formatDimensions(puzzleBuildInches(PROMO_CARD_INCHES), 2 / 3)} · ${finishLabel("puzzle")}`,
         };
+  if (!free) {
+    // the paid sticker: an ordinary order, paid on the shop's gateway like any checkout
+    const gst = gstOnTop(settings, PROMO_STICKER_PAID_PRICE, shippingFee);
+    const paid = await driver.createOrder({
+      customer,
+      items: [{ productId: null, unitPrice: PROMO_STICKER_PAID_PRICE, quantity: 1, imageUrl, ...line }],
+      subtotal: PROMO_STICKER_PAID_PRICE,
+      shippingFee,
+      gstAmount: gst.amount,
+      gstRate: gst.rate,
+      discountAmount: 0,
+      discountCode: null,
+      total: PROMO_STICKER_PAID_PRICE + shippingFee + gst.amount,
+      paymentProvider: provider,
+      userId: null,
+    });
+    if (uploaded) await deletePartnerPosters([`${promo.slug}/${uploadedId}`]);
+    let session: unknown;
+    if (provider === "simulator") session = { mode: "simulator", url: `/pay/simulator?order=${paid.id}` };
+    else {
+      try {
+        session = await openNewPayment(paid);
+      } catch (err) {
+        console.error(`[promo claim] ${provider} order creation failed:`, err);
+        await driver.markOrderFailed(paid.id, err instanceof Error ? err.message : "Gateway error").catch(() => {});
+        return NextResponse.json({ error: "Payment gateway error. Please try again in a moment." }, { status: 502 });
+      }
+    }
+    const res = NextResponse.json(session);
+    const { cookies } = await import("next/headers");
+    const current = (await cookies()).get(GUEST_ORDERS_COOKIE)?.value;
+    res.cookies.set(GUEST_ORDERS_COOKIE, withGuestOrder(current, paid.id), guestCookieOptions);
+    return res;
+  }
+
+  const gst = gstOnTop(settings, 0, 0);
   const order = await driver.createOrder({
     customer,
     items: [{ productId: null, unitPrice: value, quantity: 1, imageUrl, ...line }],
