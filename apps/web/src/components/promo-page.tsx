@@ -5,11 +5,11 @@ import PromoClaim from "./promo-claim";
 
 /** /poster-sticker?promo=<slug>&img=<poster>: a partner winner's free poster (the reward is the promotion's). */
 export default function PromoPage() {
-  const [promo, setPromo] = useState<{ slug: string; img: string | null; via: string | null } | null | undefined>(undefined);
+  const [promo, setPromo] = useState<{ slug: string; img: string | null } | null | undefined>(undefined);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const slug = q.get("promo");
-    setPromo(slug ? { slug, img: q.get("img") ?? q.get("poster") ?? q.get("image"), via: q.get("via") } : null);
+    setPromo(slug ? { slug, img: q.get("img") ?? q.get("poster") ?? q.get("image") } : null);
   }, []);
   if (promo === undefined) return null;
   if (!promo) {
@@ -20,5 +20,5 @@ export default function PromoPage() {
       </div>
     );
   }
-  return <PromoClaim slug={promo.slug} img={promo.img} via={promo.via} />;
+  return <PromoClaim slug={promo.slug} img={promo.img} />;
 }

@@ -9,24 +9,7 @@ import PageLink from "./page-link";
 import { lookupPincode } from "@/lib/pincode";
 import { journey } from "@/lib/journey";
 
-type Promo = { slug: string; partner: string; image: string; reward: PromoReward; hosts: string[] };
-
-/** Most bytes a poster sent by the partner's page may have (the server checks too). */
-const SENT_MAX = 8 * 1024 * 1024;
-/** How long to wait for the partner's page to send the poster. */
-const SENT_WAIT_MS = 15_000;
-
-/** True when a message came from one of the partner's sites (https), or a local test page off the live shop. */
-function fromPartner(origin: string, hosts: string[]): boolean {
-  try {
-    const url = new URL(origin);
-    const host = url.hostname.toLowerCase();
-    if (url.protocol === "https:" && hosts.some((h) => host === h || host.endsWith(`.${h}`))) return true;
-    return url.protocol === "http:" && host === "localhost" && window.location.hostname !== "stickypie.in";
-  } catch {
-    return false;
-  }
-}
+type Promo = { slug: string; partner: string; image: string; reward: PromoReward };
 const EMPTY = { name: "", phone: "", email: "", address1: "", address2: "", city: "", state: "", pincode: "" };
 type Form = typeof EMPTY;
 
@@ -35,11 +18,8 @@ type Form = typeof EMPTY;
  * puzzle and claims it free (12×18, shipping free) with just their address.
  * Only this poster is free, once per phone and email (checked on the server).
  */
-export default function PromoClaim({ slug, img, via }: { slug: string; img: string | null; via?: string | null }) {
-  const byMessage = via === "message" && !img;
+export default function PromoClaim({ slug, img }: { slug: string; img: string | null }) {
   const [promo, setPromo] = useState<Promo | null>(null);
-  /** The poster the partner's page handed over (byMessage), kept in memory only until the claim. */
-  const [sent, setSent] = useState<Blob | null>(null);
   const [ended, setEnded] = useState<string | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
@@ -47,7 +27,7 @@ export default function PromoClaim({ slug, img, via }: { slug: string; img: stri
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/promo?slug=${encodeURIComponent(slug)}${byMessage ? "&via=message" : img ? `&img=${encodeURIComponent(img)}` : ""}`)
+    fetch(`/api/promo?slug=${encodeURIComponent(slug)}${img ? `&img=${encodeURIComponent(img)}` : ""}`)
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (res.ok) setPromo(data);
@@ -55,47 +35,7 @@ export default function PromoClaim({ slug, img, via }: { slug: string; img: stri
       })
       .catch(() => setEnded("Couldn't open the offer. Check your connection and try again."));
     journey("promo_open", { promo: slug });
-  }, [slug, img, byMessage]);
-
-  // The partner's page (it opened this one) sends the poster: say we're ready,
-  // take it only from the partner's own sites, and say we got it.
-  const hosts = promo?.hosts.join();
-  useEffect(() => {
-    if (!byMessage || !hosts) return;
-    const allowed = hosts.split(",");
-    let got = false;
-    const onMessage = (ev: MessageEvent) => {
-      const m = ev.data as { type?: unknown; promo?: unknown; image?: unknown } | null;
-      if (got || !fromPartner(ev.origin, allowed) || !m || m.type !== `${slug}:poster`) return;
-      if (m.promo !== slug || !(m.image instanceof Blob) || !m.image.type.startsWith("image/") || m.image.size > SENT_MAX) return;
-      got = true;
-      setSent(m.image);
-      (ev.source as Window | null)?.postMessage({ type: "stickypie:received" }, ev.origin);
-      journey("promo_poster_sent", { promo: slug });
-    };
-    window.addEventListener("message", onMessage);
-    const ready = () => !got && window.opener?.postMessage({ type: "stickypie:ready" }, "*");
-    ready();
-    const again = window.setInterval(ready, 2000);
-    const giveUp = window.setTimeout(() => {
-      if (!got) setEnded(`Open the sticker offer again from your ${promo?.partner ?? "partner"} result page.`);
-    }, SENT_WAIT_MS);
-    return () => {
-      window.removeEventListener("message", onMessage);
-      window.clearInterval(again);
-      window.clearTimeout(giveUp);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [byMessage, hosts, slug]);
-
-  // the handed-over poster shows like a linked one
-  const [sentUrl, setSentUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!sent) return;
-    const url = URL.createObjectURL(sent);
-    setSentUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [sent]);
+  }, [slug, img]);
 
   const set = (key: keyof Form) => (e: { target: { value: string } }) => {
     const value = e.target.value;
@@ -120,18 +60,10 @@ export default function PromoClaim({ slug, img, via }: { slug: string; img: stri
     }
     setBusy(true);
     setError(null);
-    const json = { slug: promo.slug, ...(img ? { img } : {}), customer: parsed.data };
-    let body: BodyInit = JSON.stringify(json);
-    if (sent) {
-      const form = new FormData();
-      form.append("data", JSON.stringify(json));
-      form.append("poster", new File([sent], "poster", { type: sent.type }));
-      body = form;
-    }
     const res = await fetch("/api/promo/claim", {
       method: "POST",
-      ...(sent ? {} : { headers: { "Content-Type": "application/json" } }),
-      body,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug: promo.slug, ...(img ? { img } : {}), customer: parsed.data }),
     }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
     if (!res?.ok || !data.orderId) {
@@ -154,15 +86,13 @@ export default function PromoClaim({ slug, img, via }: { slug: string; img: stri
       </div>
     );
   }
-  if (!promo || (byMessage && !sentUrl)) {
+  if (!promo) {
     return (
-      <div className="mt-10 flex flex-col items-center gap-3 text-center">
+      <div className="mt-10 flex justify-center">
         <Loader2 className="size-7 animate-spin text-brand" />
-        {byMessage && <p className="text-sm font-semibold text-fog">Bringing your poster from {promo?.partner ?? "the app"}…</p>}
       </div>
     );
   }
-  const poster = sentUrl ?? promo.image;
 
   return (
     <>
@@ -178,7 +108,7 @@ export default function PromoClaim({ slug, img, via }: { slug: string; img: stri
         <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
           <Gift className="size-4 text-brand" /> Your free poster from {promo.partner}
         </p>
-        {promo.reward === "sticker" ? <StickerPreview src={poster} /> : <PlayPuzzle src={poster} />}
+        {promo.reward === "sticker" ? <StickerPreview src={promo.image} /> : <PlayPuzzle src={promo.image} />}
       </div>
 
       <form onSubmit={claim} noValidate>
