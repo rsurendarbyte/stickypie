@@ -28,6 +28,8 @@ const claimSchema = z.object({
 });
 /** Partner posters are kept up to this size (12×18 print). */
 const POSTER_MAX_BYTES = 12 * 1024 * 1024;
+/** A poster the partner's page handed over (postMessage), sent with the claim. */
+const SENT_MAX_BYTES = 8 * 1024 * 1024;
 
 /**
  * A partner's winner claims the free poster: the partner's poster as a 4″
@@ -37,7 +39,23 @@ const POSTER_MAX_BYTES = 12 * 1024 * 1024;
  * once (₹0) and opens like a guest order.
  */
 export async function POST(req: Request) {
-  const parsed = claimSchema.safeParse(await req.json().catch(() => null));
+  // JSON, or multipart (data = the same JSON, poster = the picture the partner's page sent)
+  let body: unknown = null;
+  let sent: File | null = null;
+  if ((req.headers.get("content-type") ?? "").includes("multipart/form-data")) {
+    const form = await req.formData().catch(() => null);
+    const data = form?.get("data");
+    const file = form?.get("poster");
+    try {
+      body = typeof data === "string" ? JSON.parse(data) : null;
+    } catch {}
+    sent = file instanceof File && file.size > 0 ? file : null;
+    if (!sent) return NextResponse.json({ error: "Your poster didn't reach us. Please open the offer again." }, { status: 400 });
+    if (sent.size > SENT_MAX_BYTES) return NextResponse.json({ error: "That poster is too big." }, { status: 400 });
+  } else {
+    body = await req.json().catch(() => null);
+  }
+  const parsed = claimSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check your details" }, { status: 400 });
   }
@@ -45,7 +63,7 @@ export async function POST(req: Request) {
   const promo = (await driver.getPromos()).find((p) => p.slug === parsed.data.slug && p.active);
   if (!promo) return NextResponse.json({ error: "This offer has ended." }, { status: 404 });
 
-  const poster = promoPoster(promo, parsed.data.img);
+  const poster = sent ? "sent" : promoPoster(promo, parsed.data.img);
   if (!poster) {
     return NextResponse.json({ error: `This poster isn't from ${promo.partner}. Please open the link from ${promo.partner} again.` }, { status: 400 });
   }
@@ -67,7 +85,19 @@ export async function POST(req: Request) {
   // A sticker keeps the poster's own shape, read from the file (tall 9:16 if unknown).
   let imageUrl = poster;
   let aspect = 9 / 16;
-  if (parsed.data.img || promo.reward === "sticker") {
+  if (sent) {
+    // handed over by the partner's page: kept here, since nothing else holds it
+    try {
+      const bytes = new Uint8Array(await sent.arrayBuffer());
+      const size = pictureSize(bytes);
+      if (size && size.width > 0 && size.height > 0) aspect = size.width / size.height;
+      imageUrl = (await storeCustomFile(sent, "promo-posters", SENT_MAX_BYTES)).url;
+    } catch (err) {
+      if (err instanceof UploadError) return NextResponse.json({ error: err.message }, { status: 400 });
+      console.error("[promo claim] sent poster", err);
+      return NextResponse.json({ error: "Couldn't save your poster. Please try again in a moment." }, { status: 502 });
+    }
+  } else if (parsed.data.img || promo.reward === "sticker") {
     try {
       const { bytes, type } = await pictureFromLink(poster);
       const size = pictureSize(bytes);
