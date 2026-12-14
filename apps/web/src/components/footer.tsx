@@ -16,6 +16,7 @@ const COLUMNS: Array<{ title: string; links: Array<{ label: string; href: string
       { label: "Custom stickers", href: "/custom-stickers" },
       { label: "QR code stickers", href: "/qr-code-stickers" },
       { label: "Name stickers", href: "/name-stickers" },
+      { label: "Photo puzzle", href: "/photo-puzzle" },
       ...SURFACES.map((s) => ({ label: s.name, href: `/${s.slug}` })),
     ],
   },

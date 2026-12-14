@@ -33,6 +33,7 @@ import {
   type ReviewStatus,
 } from "../feedback";
 import { rowToCoupon, type NewCouponInput, puzzlePercentFrom } from "../thanks";
+import { promosFrom, type Promo } from "../promos";
 
 function friendly(error: { code?: string; message: string }): Error {
   if (error.code === "23505") {
@@ -730,6 +731,22 @@ export function createSupabaseDriver(client: SupabaseClient, options: SupabaseDr
         .single();
       if (error) throw friendly(error);
       return puzzlePercentFrom(data.features);
+    },
+
+    async getPromos() {
+      const { data, error } = await client.from("store_settings").select("features").eq("id", 1).maybeSingle();
+      return promosFrom(error ? null : data?.features);
+    },
+
+    async updatePromos(promos: Promo[]) {
+      const { data, error } = await client
+        .from("store_settings")
+        .update({ features: { ...(await savedFeatures()), promos } })
+        .eq("id", 1)
+        .select("features")
+        .single();
+      if (error) throw friendly(error);
+      return promosFrom(data.features);
     },
 
     async getHomePage() {

@@ -42,6 +42,11 @@ export function finishLabel(finish: PosterFinish): string {
 export const PUZZLE_CARDS = 9;
 /** Puzzle poster price by card size (longest side): 9 × 4×6 cards ₹199, 9 × 6×9 cards ₹450. */
 export const PUZZLE_POSTER_PRICES: Readonly<Record<number, number>> = { 6: 199, 9: 450 };
+/**
+ * Photo puzzle (/photo-puzzle): the shopper's own picture as a puzzle poster, by
+ * card size, before GST: 9 × 4×6 cards (builds 12×18) ₹350, 9 × 6×9 cards (builds 18×27) ₹550.
+ */
+export const PHOTO_PUZZLE_PRICES: Readonly<Record<number, number>> = { 6: 350, 9: 550 };
 /** The longest side of the poster the 9 cards build: 3 cards across, 3 down. */
 export function puzzleBuildInches(cardInches: number): number {
   return cardInches * 3;

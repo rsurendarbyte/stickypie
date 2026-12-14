@@ -17,6 +17,7 @@ import type {
 import { DEFAULT_STORE_SETTINGS, type StoreSettings } from "../shipping";
 import { rowToFeatures, type FeatureFlags } from "../features";
 import { puzzlePercentFrom } from "../thanks";
+import { promosFrom, type Promo } from "../promos";
 import { rowToHomePage, type HomePage } from "../home-page";
 import { rowToWallCosts, type WallCosts } from "../wall-costs";
 import { rowToTrendWalls, type TrendWalls } from "../trend-walls";
@@ -34,6 +35,7 @@ type StoreShape = {
   features?: FeatureFlags;
   homePage?: HomePage;
   puzzlePercent?: number;
+  promos?: Promo[];
   wallCosts?: WallCosts;
   trendWalls?: TrendWalls;
   homeRails?: HomeRail[];
@@ -599,6 +601,17 @@ export function createLocalDriver(filePath: string): DataDriver {
       store.puzzlePercent = percent;
       persist(store);
       return puzzlePercentFrom(store);
+    },
+
+    async getPromos() {
+      return promosFrom(load());
+    },
+
+    async updatePromos(promos: Promo[]) {
+      const store = load();
+      store.promos = promos;
+      persist(store);
+      return promosFrom(store);
     },
 
     async getHomePage() {

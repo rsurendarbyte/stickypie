@@ -90,9 +90,13 @@ export function useOwnPosters(ids: string[] | null | undefined) {
   return seen;
 }
 
-/** The own posters of a cart's walls. */
+/** The own posters of a cart's walls and photo puzzles. */
 function ownIds(items: CartItem[]) {
-  return [...new Set(items.flatMap((item) => (item.customSpec?.kind === "wall" ? item.customSpec.posters.filter(isOwnPoster) : [])))];
+  return [...new Set(items.flatMap((item) => postersOf(item.customSpec).filter(isOwnPoster)))];
+}
+
+function postersOf(spec: CartCustomSpec | undefined): string[] {
+  return spec?.kind === "wall" ? spec.posters : spec?.kind === "puzzle" ? [spec.poster] : [];
 }
 
 export const hasOwnPosters = (items: CartItem[]) => ownIds(items).length > 0;
@@ -125,7 +129,7 @@ function send(poster: OwnPoster, token: string | null, onProgress: (percent: num
 
 /** Sends the cart's own posters, one by one. A poster already sent (a retry) isn't sent again. */
 export async function sendOwnPosters(items: CartItem[], token: string | null, onChange: (rows: PosterSend[]) => void) {
-  const wallOf = (id: string) => items.find((item) => item.customSpec?.kind === "wall" && item.customSpec.posters.includes(id));
+  const wallOf = (id: string) => items.find((item) => postersOf(item.customSpec).includes(id));
   const ids = ownIds(items);
   await Promise.all(ids.map(load));
   const parts = await Promise.all(ids.map(ownPoster));
@@ -163,6 +167,7 @@ export async function sendOwnPosters(items: CartItem[], token: string | null, on
 
 /** A wall's cart details with the stored picture of each of its own posters. */
 export function withOwnPosters(spec: CartCustomSpec, urls: Record<string, string>): CartCustomSpec {
+  if (spec.kind === "puzzle") return urls[spec.poster] ? { ...spec, own: urls[spec.poster] } : spec;
   if (spec.kind !== "wall") return spec;
   const own = Object.fromEntries(spec.posters.filter(isOwnPoster).map((id) => [id, urls[id]]));
   return Object.keys(own).length ? { ...spec, own } : spec;

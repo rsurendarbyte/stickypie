@@ -1,0 +1,68 @@
+// Partner promotions (admin → Features → Partner promotions): a partner app
+// (e.g. a game) sends its winners to /photo-puzzle?promo=<slug>&img=<poster>,
+// the poster address coming from the partner's own site. They get that poster
+// as a 12×18 puzzle poster (9 cards of 4×6) free, shipping included, once per
+// phone and email. Only posters on the partner's sites are free. Kept in
+// store_settings.features.promos, so no migration. Browser-safe.
+import { z } from "zod";
+
+export type Promo = {
+  /** In the link: /photo-puzzle?promo=<slug>. */
+  slug: string;
+  /** Who it's from, shown to the winner: "OffroadHunter". */
+  partner: string;
+  /** The partner's websites: the poster in the link must be on one of these (or a subdomain). */
+  hosts: string[];
+  /** A poster for links that don't carry one (optional). */
+  image: string;
+  active: boolean;
+};
+
+/** The free puzzle's card size: 9 cards of 4×6 build 12×18 in. */
+export const PROMO_CARD_INCHES = 6;
+/** Its list price, shown crossed out and taken off as the discount. */
+export const PROMO_VALUE = 350;
+export const PROMO_MAX = 30;
+
+/** Discount code on the order: one claim per phone and email per promotion. */
+export const promoCode = (slug: string) => `FREE-${slug.toUpperCase()}`;
+
+export const promoSchema = z.object({
+  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,39}$/, "Link name: 2-40 letters, numbers or dashes"),
+  partner: z.string().trim().min(1, "Partner name is missing").max(40),
+  hosts: z
+    .array(z.string().trim().toLowerCase().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, "Partner site: just the domain, e.g. offroadhunter.com"))
+    .max(10),
+  image: z.union([z.literal(""), z.string().trim().url().max(500)]),
+  active: z.boolean(),
+});
+
+export const promosSchema = z
+  .array(promoSchema.refine((p) => p.hosts.length > 0 || p.image, "Add the partner's website, or a poster"))
+  .max(PROMO_MAX)
+  .refine((list) => new Set(list.map((p) => p.slug)).size === list.length, "Two promotions have the same link name");
+
+/** The saved promotions (bad entries dropped). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function promosFrom(features: any): Promo[] {
+  const list = Array.isArray(features?.promos) ? features.promos : [];
+  return list.flatMap((p: any) => {
+    const ok = promoSchema.safeParse({ hosts: [], image: "", ...p });
+    return ok.success ? [ok.data] : [];
+  });
+}
+
+/** The poster the winner gets: the one in the link when it's on the partner's site, else the promo's own (or null). */
+export function promoPoster(promo: Promo, link: string | null | undefined): string | null {
+  if (link) {
+    try {
+      const url = new URL(link);
+      const host = url.hostname.toLowerCase();
+      const ok = url.protocol === "https:" && promo.hosts.some((h) => host === h || host.endsWith(`.${h}`));
+      return ok ? url.toString() : null;
+    } catch {
+      return null;
+    }
+  }
+  return promo.image || null;
+}

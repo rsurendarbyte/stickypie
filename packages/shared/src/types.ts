@@ -263,6 +263,7 @@ import type { TrendWalls } from "./trend-walls";
 import type { Festival } from "./festivals";
 import type { ContactInput, ContactMessage, ContactReply, ContactStatus, NewReviewInput, Review, ReviewStatus } from "./feedback";
 import type { Coupon, NewCouponInput } from "./thanks";
+import type { Promo } from "./promos";
 
 export interface DataDriver {
   listCategories(): Promise<Category[]>;
@@ -342,6 +343,9 @@ export interface DataDriver {
   /** The poster puzzle prize's percent off (admin → Features). */
   getPuzzlePercent(): Promise<number>;
   updatePuzzlePercent(percent: number): Promise<number>;
+  /** Partner promotions: a free puzzle poster of the partner's poster (admin → Features). */
+  getPromos(): Promise<Promo[]>;
+  updatePromos(promos: Promo[]): Promise<Promo[]>;
   updateHomePage(page: HomePage): Promise<HomePage>;
   getWallCosts(): Promise<WallCosts>;
   updateWallCosts(costs: WallCosts): Promise<WallCosts>;

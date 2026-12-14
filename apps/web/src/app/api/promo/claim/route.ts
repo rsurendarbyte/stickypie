@@ -1,0 +1,114 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  PROMO_CARD_INCHES,
+  PROMO_VALUE,
+  PUZZLE_CARDS,
+  customerSchema,
+  finishLabel,
+  formatDimensions,
+  gstOnTop,
+  promoCode,
+  promoPoster,
+  puzzleBuildInches,
+  sizeLabel,
+} from "@stickypie/shared";
+import { getDriver } from "@/lib/data";
+import { GUEST_ORDERS_COOKIE, guestCookieOptions, withGuestOrder } from "@/lib/guest-order";
+import { checkIndianAddress } from "@/lib/india-address";
+import { UploadError, storeCustomFile } from "@/lib/custom-files";
+import { LinkError, pictureFromLink } from "@/lib/link-picture";
+
+const claimSchema = z.object({
+  slug: z.string().trim().toLowerCase().max(40),
+  /** The poster address from the partner's link. */
+  img: z.string().trim().max(2000).optional(),
+  customer: customerSchema,
+});
+/** Partner posters are kept up to this size (12×18 print). */
+const POSTER_MAX_BYTES = 12 * 1024 * 1024;
+
+/**
+ * A partner's winner claims the free poster: the partner's poster as a 12×18
+ * puzzle poster, shipping free, nothing to pay. One claim per phone and email
+ * per promotion (the order carries code FREE-<SLUG>). The order is paid at
+ * once (₹0) and opens like a guest order.
+ */
+export async function POST(req: Request) {
+  const parsed = claimSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check your details" }, { status: 400 });
+  }
+  const driver = getDriver();
+  const promo = (await driver.getPromos()).find((p) => p.slug === parsed.data.slug && p.active);
+  if (!promo) return NextResponse.json({ error: "This offer has ended." }, { status: 404 });
+
+  const poster = promoPoster(promo, parsed.data.img);
+  if (!poster) {
+    return NextResponse.json({ error: `This poster isn't from ${promo.partner}. Please open the link from ${promo.partner} again.` }, { status: 400 });
+  }
+
+  const customer = { ...parsed.data.customer, email: parsed.data.customer.email.toLowerCase() };
+  const where = await checkIndianAddress(customer.pincode, customer.state);
+  if (!where.ok) return NextResponse.json({ error: where.error }, { status: 400 });
+
+  const code = promoCode(promo.slug);
+  if (await driver.discountCodeUsed(code, customer)) {
+    return NextResponse.json(
+      { error: "You've already claimed this free poster. It's one per person.", code: "already_claimed" },
+      { status: 409 }
+    );
+  }
+
+  // The partner's poster is copied to our storage now, so it's there to print
+  // even if the partner's site changes later.
+  let imageUrl = poster;
+  if (parsed.data.img) {
+    try {
+      const { bytes, type } = await pictureFromLink(poster);
+      const stored = await storeCustomFile(new File([bytes as BlobPart], "poster", { type }), "promo-posters", POSTER_MAX_BYTES);
+      imageUrl = stored.url;
+    } catch (err) {
+      console.error("[promo claim] poster", err);
+      const message = err instanceof LinkError || err instanceof UploadError ? err.message : "";
+      return NextResponse.json(
+        { error: `Couldn't get the poster from ${promo.partner}. ${message} Please try again in a moment.`.replace(/\s+/g, " ") },
+        { status: 502 }
+      );
+    }
+  }
+
+  const settings = await driver.getSettings();
+  const gst = gstOnTop(settings, 0, 0);
+  const order = await driver.createOrder({
+    customer,
+    items: [
+      {
+        productId: null,
+        name: `${promo.partner} poster · Free puzzle poster`,
+        unitPrice: PROMO_VALUE,
+        quantity: 1,
+        imageUrl,
+        sizeInches: PROMO_CARD_INCHES,
+        // "Puzzle poster" in the label: the admin prints it as the 9 cards
+        sizeLabel: `${PUZZLE_CARDS} cards × ${sizeLabel(PROMO_CARD_INCHES, 2 / 3)} · builds ${formatDimensions(puzzleBuildInches(PROMO_CARD_INCHES), 2 / 3)} · ${finishLabel("puzzle")}`,
+      },
+    ],
+    subtotal: PROMO_VALUE,
+    shippingFee: 0,
+    gstAmount: gst.amount,
+    gstRate: gst.rate,
+    discountAmount: PROMO_VALUE,
+    discountCode: code,
+    total: 0,
+    paymentProvider: "simulator",
+    userId: null,
+  });
+  await driver.markOrderPaid(order.id, { note: `Free poster from ${promo.partner} (${code}), nothing to pay` });
+
+  const res = NextResponse.json({ orderId: order.id });
+  const { cookies } = await import("next/headers");
+  const current = (await cookies()).get(GUEST_ORDERS_COOKIE)?.value;
+  res.cookies.set(GUEST_ORDERS_COOKIE, withGuestOrder(current, order.id), guestCookieOptions);
+  return res;
+}

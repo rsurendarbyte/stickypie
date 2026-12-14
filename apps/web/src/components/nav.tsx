@@ -19,6 +19,7 @@ const BACK_PAGES: Record<string, string> = {
   "/custom-stickers": "/",
   "/custom-stickers/design": "/custom-stickers",
   "/avatar-stickers": "/",
+  "/photo-puzzle": "/puzzle-posters",
   "/name-stickers": "/custom-stickers",
   "/qr-code-stickers": "/custom-stickers",
   "/checkout": "/stickers",

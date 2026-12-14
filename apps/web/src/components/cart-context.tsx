@@ -73,6 +73,7 @@ export function itemHref(item: { slug: string; custom?: boolean; customKind?: Cu
   if (item.customKind === "qr") return "/qr-code-stickers";
   if (item.customKind === "text") return "/name-stickers";
   if (item.customKind === "avatar") return "/avatar-stickers";
+  if (item.customKind === "puzzle") return "/photo-puzzle";
   if (item.customKind === "wall") return item.slug === "wall-builder" ? "/stickers/poster-packs" : `/sticker/${item.slug}`;
   return "/custom-stickers/design";
 }

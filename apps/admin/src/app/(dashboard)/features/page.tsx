@@ -1,4 +1,6 @@
 import FeatureToggles from "@/components/feature-toggles";
+import PromoEditor from "@/components/promo-editor";
+import { webUrl } from "@/lib/auth";
 import { getAdminDriver } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -7,7 +9,7 @@ export const metadata = { title: "Features" };
 
 export default async function FeaturesPage() {
   const driver = await getAdminDriver();
-  const [features, puzzlePercent] = await Promise.all([driver.getFeatures(), driver.getPuzzlePercent()]);
+  const [features, puzzlePercent, promos] = await Promise.all([driver.getFeatures(), driver.getPuzzlePercent(), driver.getPromos()]);
 
   return (
     <div className="mx-auto w-full max-w-[760px]">
@@ -18,6 +20,9 @@ export default async function FeaturesPage() {
       </p>
       <div className="mt-6">
         <FeatureToggles initial={features} puzzlePercent={puzzlePercent} />
+      </div>
+      <div className="mt-6">
+        <PromoEditor initial={promos} shopUrl={webUrl()} />
       </div>
     </div>
   );

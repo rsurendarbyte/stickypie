@@ -51,7 +51,7 @@ export default function CartStrip() {
   const label = `${count} sticker${count === 1 ? "" : "s"}`;
   // The custom sticker makers have their own bar pinned to the bottom on
   // phones (total + Book now); two bars there would cover the form.
-  const maker = /^\/(custom-stickers\/design|name-stickers|qr-code-stickers|avatar-stickers)/.test(pathname);
+  const maker = /^\/(custom-stickers\/design|name-stickers|qr-code-stickers|avatar-stickers|photo-puzzle)/.test(pathname);
 
   return (
     <div className={`${maker ? "max-sm:hidden " : ""}shift-with-cart pointer-events-none fixed inset-x-3 bottom-[calc(0.75rem+var(--tabbar,0px)+env(safe-area-inset-bottom,0px))] z-30 flex justify-center cart-tape-wrap sm:bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))]`}>

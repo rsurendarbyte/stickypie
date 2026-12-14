@@ -18,7 +18,7 @@ export const AVATAR_STICKER_NAME = "Avatar sticker packs";
  * Kinds of custom sticker: an uploaded design, a QR / name sticker drawn on
  * the site, or avatar sticker sheets (AI stickers of the shopper from their photo).
  */
-export type CustomKind = "design" | "qr" | "text" | "avatar" | "wall";
+export type CustomKind = "design" | "qr" | "text" | "avatar" | "wall" | "puzzle";
 
 /**
  * Fonts for name / text stickers. Each app (storefront, admin) loads the same
@@ -74,8 +74,14 @@ export type AvatarStickerSpec = {
 /** `own`: at checkout, the stored picture of each of the shopper's own posters on the wall. */
 export type WallSpec = { kind: "wall"; layout: string; posters: string[]; set?: string; own?: Record<string, string> };
 export type CustomSpec = QrStickerSpec | TextStickerSpec | AvatarStickerSpec;
-/** What a cart line can carry: a wall becomes its posters at checkout, so orders never hold one. */
-export type CartCustomSpec = CustomSpec | WallSpec;
+/**
+ * A photo puzzle: the shopper's own picture (an own-poster id until Pay, then
+ * `own` = its stored address) printed as a puzzle poster. The card size is the
+ * line's size. At checkout it becomes an ordinary puzzle poster line.
+ */
+export type PhotoPuzzleSpec = { kind: "puzzle"; poster: string; own?: string };
+/** What a cart line can carry: walls and photo puzzles become plain lines at checkout, so orders never hold one. */
+export type CartCustomSpec = CustomSpec | WallSpec | PhotoPuzzleSpec;
 
 /**
  * A style the shopper can pick for a page (admin → Avatar book): a card
@@ -269,6 +275,7 @@ export function customSizeLabel(inches: number): string {
 /** A shopper's own poster on a wall: its picture stays in the browser, under this id, until they pay. */
 export const OWN_POSTER_PREFIX = "own:";
 export const OWN_POSTER_NAME = "Your own poster";
+export const PHOTO_PUZZLE_NAME = "Your photo puzzle";
 export const isOwnPoster = (id: string) => id.startsWith(OWN_POSTER_PREFIX);
 
 /** Browser storage key for artwork picked before paying (uploaded once paid). */

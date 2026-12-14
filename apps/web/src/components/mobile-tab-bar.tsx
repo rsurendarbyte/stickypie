@@ -21,6 +21,7 @@ function ownBottomBar(pathname: string) {
     pathname.startsWith("/qr-code-stickers") ||
     pathname.startsWith("/name-stickers") ||
     pathname.startsWith("/avatar-stickers") ||
+    pathname.startsWith("/photo-puzzle") ||
     cartUiHidden(pathname)
   );
 }
