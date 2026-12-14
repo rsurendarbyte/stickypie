@@ -24,3 +24,4 @@ export * from "./feedback";
 export * from "./invoice";
 export * from "./fulfilment";
 export * from "./thanks";
+export * from "./promos";

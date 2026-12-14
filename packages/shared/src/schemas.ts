@@ -83,6 +83,12 @@ export const customSpecSchema = z.discriminatedUnion("kind", [
     set: z.string().uuid().optional(),
     own: z.record(z.string(), z.string().url().max(400)).optional(),
   }),
+  // A photo puzzle: checkout checks the stored picture's address.
+  z.object({
+    kind: z.literal("puzzle"),
+    poster: z.string().regex(/^own:[0-9a-f-]{36}$/),
+    own: z.string().url().max(400).optional(),
+  }),
   // One style per page — checkout also checks them against the book on sale.
   z.object({
     kind: z.literal("avatar"),
@@ -128,7 +134,7 @@ export const checkoutSchema = z.object({
         /** Custom stickers: id linking the line to artwork kept in the shopper's browser. */
         customRef: z.string().uuid().optional(),
         /** Custom stickers: "qr" / "text" = made on the site, "avatar" = a sticker book drawn from a photo (own price). */
-        customKind: z.enum(["design", "qr", "text", "avatar", "wall"]).optional(),
+        customKind: z.enum(["design", "qr", "text", "avatar", "wall", "puzzle"]).optional(),
         /** QR / name stickers: what to draw — saved instead of an image. Avatar books: pages + styles. */
         customSpec: customSpecSchema.optional(),
         /** Mini posters: wall poster (default), sticker or puzzle poster (9 cards). */

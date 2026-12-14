@@ -1,6 +1,6 @@
 {
   "id": "/",
-  "name": "StickyPie — Stickers & Wall Posters",
+  "name": "StickyPie \u2014 Stickers & Wall Posters",
   "short_name": "StickyPie",
   "description": "AI stickers, die-cut vinyl stickers and wall posters, shipped across India.",
   "start_url": "/?source=app",
@@ -43,5 +43,27 @@
       "platform": "webapp",
       "url": "https://dev.stickypie.in/manifest.webmanifest"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "/photo-puzzle/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "image",
+          "accept": [
+            "image/*",
+            ".jpg",
+            ".jpeg",
+            ".png",
+            ".webp"
+          ]
+        }
+      ]
+    }
+  }
 }

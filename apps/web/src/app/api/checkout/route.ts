@@ -34,6 +34,8 @@ import {
   isWallSetOnly,
   isOwnPoster,
   OWN_POSTER_NAME,
+  PHOTO_PUZZLE_NAME,
+  PHOTO_PUZZLE_PRICES,
   wallLayout,
   type NewOrderInput,
   type Order,
@@ -101,7 +103,10 @@ export async function POST(req: Request) {
   // Custom stickers (artwork uploaded after payment) are priced per size from
   // admin → Settings. One order line per design, so each keeps its own artwork.
   const wallItems = items.filter((item) => item.customKind === "wall");
-  const customItems = items.filter((item) => isCustomProductId(item.productId) && item.customKind !== "wall");
+  const photoPuzzles = items.filter((item) => item.customKind === "puzzle");
+  const customItems = items.filter(
+    (item) => isCustomProductId(item.productId) && item.customKind !== "wall" && item.customKind !== "puzzle"
+  );
   // Custom and regular stickers can share one order: regular lines are priced
   // from the catalogue below, custom lines from these per-size prices, and the
   // order page asks for the custom artwork once it's paid.
@@ -277,9 +282,35 @@ export async function POST(req: Request) {
       isCustom: true,
       customRef: item.customRef ?? null,
       customSpec:
-        item.customSpec && item.customSpec.kind !== "wall" && item.customKind === item.customSpec.kind
+        item.customSpec && item.customSpec.kind !== "wall" && item.customSpec.kind !== "puzzle" && item.customKind === item.customSpec.kind
           ? item.customSpec
           : null,
+    });
+  }
+
+  // A photo puzzle: the shopper's own picture (already stored when they pressed Pay)
+  // as a puzzle poster. Its size label says "Puzzle poster", so the admin's
+  // download, print sheets and the puzzle prize treat it like any puzzle poster.
+  for (const item of photoPuzzles) {
+    const spec = item.customSpec?.kind === "puzzle" ? item.customSpec : null;
+    const price = PHOTO_PUZZLE_PRICES[item.size ?? -1];
+    if (!spec?.own || !isOwnPosterFile(spec.own)) {
+      return NextResponse.json({ error: "Your photo didn't reach us. Please try again.", code: "puzzle_photo" }, { status: 409 });
+    }
+    if (!price) {
+      return NextResponse.json(
+        { error: "That photo puzzle size isn't offered any more. Please pick a size again.", code: "size_unavailable" },
+        { status: 409 }
+      );
+    }
+    orderItems.push({
+      productId: null,
+      name: PHOTO_PUZZLE_NAME,
+      unitPrice: price,
+      quantity: item.quantity,
+      imageUrl: spec.own,
+      sizeInches: item.size!,
+      sizeLabel: `${PUZZLE_CARDS} cards × ${sizeLabel(item.size!, 2 / 3)} · builds ${formatDimensions(puzzleBuildInches(item.size!), 2 / 3)} · ${finishLabel("puzzle")}`,
     });
   }
 

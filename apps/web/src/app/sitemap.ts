@@ -21,6 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl("/avatar-stickers"), changeFrequency: "monthly" as const, priority: 0.9 },
     { url: absoluteUrl("/qr-code-stickers"), changeFrequency: "monthly" as const, priority: 0.8 },
     { url: absoluteUrl("/name-stickers"), changeFrequency: "monthly" as const, priority: 0.8 },
+    { url: absoluteUrl("/photo-puzzle"), changeFrequency: "monthly" as const, priority: 0.9 },
     ...POSTER_SURFACES.map((s, i) => ({ url: absoluteUrl(`/${s.slug}`), changeFrequency: "weekly" as const, priority: i === 0 ? 1 : 0.9 })),
     ...SURFACES.map((s) => ({ url: absoluteUrl(`/${s.slug}`), changeFrequency: "weekly" as const, priority: 0.9 })),
     { url: absoluteUrl("/contact"), changeFrequency: "yearly", priority: 0.3 },

@@ -34,8 +34,8 @@ export function isOwnPosterFile(url: string): boolean {
 }
 
 /** Saves the artwork under a random name; returns its storage path + public URL. */
-export async function storeCustomFile(file: File, folder = "uploads"): Promise<{ path: string; url: string }> {
-  if (file.size > CUSTOM_STICKER_MAX_BYTES) throw new UploadError("That file is over 5 MB — please upload a smaller one.");
+export async function storeCustomFile(file: File, folder = "uploads", maxBytes = CUSTOM_STICKER_MAX_BYTES): Promise<{ path: string; url: string }> {
+  if (file.size > maxBytes) throw new UploadError(`That file is over ${Math.round(maxBytes / 1024 / 1024)} MB — please upload a smaller one.`);
   if (file.size === 0) throw new UploadError("That file is empty.");
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = sniff(bytes);

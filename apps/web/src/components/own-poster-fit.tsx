@@ -36,10 +36,10 @@ function cropOf(img: HTMLImageElement, fit: PosterFit) {
 }
 
 /** The framed part as the file to print: 2:3, white behind any see-through parts. */
-async function printFile(img: HTMLImageElement, fit: PosterFit): Promise<Blob> {
+async function printFile(img: HTMLImageElement, fit: PosterFit, maxWidth = PRINT_WIDTH): Promise<Blob> {
   const crop = cropOf(img, fit);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.min(PRINT_WIDTH, Math.round(crop.width));
+  canvas.width = Math.min(maxWidth, Math.round(crop.width));
   canvas.height = Math.round(canvas.width * 1.5);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no canvas");
@@ -64,11 +64,21 @@ export default function OwnPosterFit({
   inches,
   onPut,
   onOther,
+  printWidth,
+  sizeName,
+  sharpDpi = SHARP_DPI,
+  putLabel = "Put on wall",
 }: {
   source: Blob;
   start?: PosterFit;
-  /** The spot's size, longest side. */
+  /** The spot's size, longest side (what sharpness is judged at). */
   inches: number;
+  /** Widest print file (px); the 6×9 wall poster by default. */
+  printWidth?: number;
+  /** How the size reads in the sharpness note, e.g. "18×27 in". */
+  sizeName?: string;
+  sharpDpi?: number;
+  putLabel?: string;
   onPut: (art: Blob, fit: PosterFit) => void | Promise<void>;
   onOther: () => void;
 }) {
@@ -127,7 +137,7 @@ export default function OwnPosterFit({
     if (!picture) return;
     setBusy(true);
     try {
-      await onPut(await printFile(picture.img, fit), fit);
+      await onPut(await printFile(picture.img, fit, printWidth), fit);
     } catch {
       setFailed(true);
       setBusy(false);
@@ -135,8 +145,8 @@ export default function OwnPosterFit({
   }
 
   const shown = picture && spread(picture.img, fit.zoom);
-  const sharp = picture && cropOf(picture.img, fit).height / inches >= SHARP_DPI;
-  const size = inches === 9 ? "6×9 in" : "4×6 in";
+  const sharp = picture && cropOf(picture.img, fit).height / inches >= sharpDpi;
+  const size = sizeName ?? (inches === 9 ? "6×9 in" : "4×6 in");
 
   if (failed) {
     return (
@@ -211,8 +221,8 @@ export default function OwnPosterFit({
         <button type="button" onClick={onOther} className="peel-btn peel-btn--light h-11 flex-1 rounded-full text-sm font-bold">
           Choose another
         </button>
-        <button type="button" onClick={put} disabled={!picture || busy} className="peel-btn h-11 flex-1 rounded-full text-sm font-bold">
-          Put on wall
+        <button type="button" data-fit-put onClick={put} disabled={!picture || busy} className="peel-btn h-11 flex-1 rounded-full text-sm font-bold">
+          {putLabel}
         </button>
       </div>
     </div>

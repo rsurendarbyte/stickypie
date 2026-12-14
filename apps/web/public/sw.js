@@ -18,7 +18,7 @@ self.addEventListener("activate", (event) =>
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== PAGES && k !== STATIC).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== PAGES && k !== STATIC && k !== SHARED).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   )
 );
@@ -36,10 +36,32 @@ async function trim() {
   await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_PAGES)).map((k) => cache.delete(k)));
 }
 
+// Share to StickyPie (the installed app, Android): a photo shared from the
+// gallery, Instagram, WhatsApp… lands here (manifest share_target). The photo
+// waits in a cache for /photo-puzzle to pick up; a shared link goes along in
+// the address and the page fetches its picture.
+const SHARED = "sp-shared-v1";
+async function shareIn(req) {
+  const form = await req.formData().catch(() => null);
+  const file = form && form.getAll("image").find((f) => f && typeof f === "object" && f.size > 0);
+  if (file) {
+    const cache = await caches.open(SHARED);
+    await cache.put("/photo-puzzle/shared-image", new Response(file, { headers: { "Content-Type": file.type || "image/jpeg" } }));
+    return Response.redirect("/photo-puzzle?shared=1", 303);
+  }
+  const words = form ? [form.get("url"), form.get("text"), form.get("title")].filter(Boolean).join(" ") : "";
+  const link = String(words).match(/https?:\/\/\S+/);
+  return Response.redirect(link ? `/photo-puzzle?url=${encodeURIComponent(link[0])}` : "/photo-puzzle", 303);
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET") return;
   const url = new URL(req.url);
+  if (req.method === "POST" && url.origin === self.location.origin && url.pathname === "/photo-puzzle/share") {
+    event.respondWith(shareIn(req));
+    return;
+  }
+  if (req.method !== "GET") return;
   if (url.origin !== self.location.origin) return;
 
   // built files: the name changes with the content, so the saved copy is always right
