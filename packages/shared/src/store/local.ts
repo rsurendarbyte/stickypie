@@ -455,6 +455,10 @@ export function createLocalDriver(filePath: string): DataDriver {
       return 0;
     },
 
+    async discountCodeTaken(code) {
+      return load().orders.some((o) => o.discountCode === code && ["paid", "packed", "shipped", "delivered"].includes(o.status));
+    },
+
     async discountCodeUsed(code, by) {
       const email = by.email.trim().toLowerCase();
       const phone = by.phone.replace(/\D/g, "").slice(-10);

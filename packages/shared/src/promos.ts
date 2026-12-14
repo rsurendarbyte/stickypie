@@ -45,6 +45,8 @@ export const PROMO_MAX = 30;
 
 /** Discount code on the order: one claim per phone and email per promotion. */
 export const promoCode = (slug: string) => `FREE-${slug.toUpperCase()}`;
+/** A partner crew's free claim (the partner knows the crew): FREE-<SLUG>:<CREW>, one per crew whoever claims it. */
+export const promoCrewCode = (slug: string, crew: string) => `${promoCode(slug)}:${crew.toUpperCase()}`;
 
 export const promoSchema = z.object({
   slug: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,39}$/, "Link name: 2-40 letters, numbers or dashes"),
@@ -90,6 +92,6 @@ export function promoPoster(promo: Promo, link: string | null | undefined): stri
 
 /** The promotion an order was a free claim of (its slug, lower case), or null. */
 export function orderPromo(order: { discountCode?: string | null }): string | null {
-  const m = order.discountCode?.match(/^FREE-([A-Z0-9-]+)$/);
+  const m = order.discountCode?.match(/^FREE-([A-Z0-9-]+)(?::[A-Z0-9-]+)?$/);
   return m ? m[1].toLowerCase() : null;
 }

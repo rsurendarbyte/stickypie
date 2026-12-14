@@ -193,6 +193,7 @@ export default function PromoClaim({
         error={error}
         offer={offer}
         onPay={() => claim(null, true)}
+        perCrew={!!crew}
       >
         {fields}
       </StickerReel>
@@ -392,6 +393,7 @@ function StickerReel({
   error,
   offer,
   onPay,
+  perCrew,
   children,
 }: {
   src: string;
@@ -401,6 +403,7 @@ function StickerReel({
   error: string | null;
   offer: PaidOffer | null;
   onPay: () => void;
+  perCrew: boolean;
   children: React.ReactNode;
 }) {
   const [sheet, setSheet] = useState(false);
@@ -459,7 +462,7 @@ function StickerReel({
           <button type="submit" disabled={busy} className="peel-btn peel-btn--brand mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-bold">
             {busy && <Loader2 className="size-4 animate-spin" />} Send my free sticker
           </button>
-          <p className="mt-2 text-center text-[11px] text-fog">One per person · nothing to pay</p>
+          <p className="mt-2 text-center text-[11px] text-fog">{perCrew ? "One per crew" : "One per person"} · nothing to pay</p>
         </>
       )}
     </form>

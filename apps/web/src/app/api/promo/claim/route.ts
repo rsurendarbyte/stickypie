@@ -10,6 +10,7 @@ import {
   formatDimensions,
   gstOnTop,
   promoCode,
+  promoCrewCode,
   promoPoster,
   promoValue,
   puzzleBuildInches,
@@ -45,7 +46,8 @@ const POSTER_MAX_BYTES = 12 * 1024 * 1024;
  * A partner's winner claims the free poster: the partner's poster as a 4″
  * poster sticker (its own shape, uncropped) or a 12×18 puzzle poster, shipping
  * free, nothing to pay. One claim per phone and email
- * per promotion (the order carries code FREE-<SLUG>). The order is paid at
+ * per promotion (the order carries code FREE-<SLUG>); a partner crew's
+ * claim is one per crew instead (FREE-<SLUG>:<CREW>). The order is paid at
  * once (₹0) and opens like a guest order.
  *
  * A poster sticker that isn't free (this phone or email already claimed one, or
@@ -79,9 +81,13 @@ export async function POST(req: Request) {
   const where = await checkIndianAddress(customer.pincode, customer.state);
   if (!where.ok) return NextResponse.json({ error: where.error, code: "outside_india" }, { status: 400 });
 
-  const code = promoCode(promo.slug);
-  const claimed = await driver.discountCodeUsed(code, customer);
   const crew = promo.reward === "sticker" ? await crewPhone(promo.slug, parsed.data.crew, customer.phone) : "unknown";
+  // A crew the partner knows: one free sticker per crew, whoever on it claims (its own code).
+  // No crew in the link, or the partner can't be asked: one per phone and email, as before.
+  const crewId = (crew === "match" || crew === "no_phone") && parsed.data.crew ? parsed.data.crew : null;
+  const code = crewId ? promoCrewCode(promo.slug, crewId) : promoCode(promo.slug);
+  const claimed =
+    crew === "no_match" ? false : crewId ? await driver.discountCodeTaken(code) : await driver.discountCodeUsed(code, customer);
   const free = !claimed && crew !== "no_match";
   if (!free && promo.reward !== "sticker") {
     return NextResponse.json(
@@ -97,7 +103,9 @@ export async function POST(req: Request) {
       {
         code: claimed ? "already_claimed" : "not_on_crew",
         error: claimed
-          ? "You've already claimed your free sticker. It's one per person."
+          ? crewId
+            ? "Your crew's free sticker has already been claimed. It's one per crew."
+            : "You've already claimed your free sticker. It's one per person."
           : `This mobile number isn't on this crew's booking with ${promo.partner}. The free sticker is for the driver, co-driver or the person who booked: use that number.`,
         price: PROMO_STICKER_PAID_PRICE,
         shipping: shippingFee,
