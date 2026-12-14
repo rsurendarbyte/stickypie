@@ -66,3 +66,9 @@ export function promoPoster(promo: Promo, link: string | null | undefined): stri
   }
   return promo.image || null;
 }
+
+/** The promotion an order was a free claim of (its slug, lower case), or null. */
+export function orderPromo(order: { discountCode?: string | null }): string | null {
+  const m = order.discountCode?.match(/^FREE-([A-Z0-9-]+)$/);
+  return m ? m[1].toLowerCase() : null;
+}
