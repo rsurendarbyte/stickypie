@@ -276,6 +276,8 @@ export function customSizeLabel(inches: number): string {
 export const OWN_POSTER_PREFIX = "own:";
 export const OWN_POSTER_NAME = "Your own poster";
 export const PHOTO_PUZZLE_NAME = "Your photo puzzle";
+/** An order with a shopper's own photo puzzle in it. */
+export const hasPhotoPuzzle = (order: { items: { name: string }[] }) => order.items.some((item) => item.name === PHOTO_PUZZLE_NAME);
 export const isOwnPoster = (id: string) => id.startsWith(OWN_POSTER_PREFIX);
 
 /** Browser storage key for artwork picked before paying (uploaded once paid). */

@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { Order } from "@stickypie/shared";
-import { formatDateTime, formatINR, orderCode } from "@stickypie/shared";
+import { formatDateTime, formatINR, hasPhotoPuzzle, orderCode, orderPromo } from "@stickypie/shared";
 import StatusBadge from "./status-badge";
 
-export default function OrdersTable({ orders }: { orders: Order[] }) {
+/** `partners`: promotion slug → partner name, for the free-claim badge. */
+export default function OrdersTable({ orders, partners = {} }: { orders: Order[]; partners?: Record<string, string> }) {
   if (orders.length === 0) {
     return (
       <p className="rounded-2xl border border-line bg-ink2 py-12 text-center text-sm text-fog">
@@ -39,6 +40,7 @@ export default function OrdersTable({ orders }: { orders: Order[] }) {
                 >
                   {orderCode(order.id)}
                 </Link>
+                <OrderTags order={order} partners={partners} />
               </td>
               <td className="px-4 py-3 whitespace-nowrap text-fog">
                 {formatDateTime(order.createdAt)}
@@ -54,7 +56,7 @@ export default function OrdersTable({ orders }: { orders: Order[] }) {
                 {formatINR(order.total)}
               </td>
               <td className="px-4 py-3 text-xs text-fog">
-                {order.paymentProvider === "cashfree" ? "Cashfree" : order.paymentProvider === "razorpay" ? "Razorpay" : "Simulator"}
+                {orderPromo(order) ? "Free" : order.paymentProvider === "cashfree" ? "Cashfree" : order.paymentProvider === "razorpay" ? "Razorpay" : "Simulator"}
               </td>
               <td className="px-4 py-3">
                 <StatusBadge status={order.status} />
@@ -64,5 +66,20 @@ export default function OrdersTable({ orders }: { orders: Order[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Free partner claims and own-photo puzzles stand out in the list. */
+function OrderTags({ order, partners }: { order: Order; partners: Record<string, string> }) {
+  const promo = orderPromo(order);
+  const photo = hasPhotoPuzzle(order);
+  if (!promo && !photo) return null;
+  return (
+    <span className="mt-1 flex flex-wrap gap-1">
+      {promo && (
+        <span className="rounded-full bg-mint/15 px-2 py-0.5 text-[10px] font-bold text-mint">FREE · {partners[promo] ?? promo}</span>
+      )}
+      {photo && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold">Photo puzzle</span>}
+    </span>
   );
 }

@@ -11,7 +11,7 @@ import { useToast } from "./toast";
  * winner gets the partner's poster as a free 12×18 puzzle poster (shipping
  * free too), once per phone and email.
  */
-export default function PromoEditor({ initial, shopUrl }: { initial: Promo[]; shopUrl: string }) {
+export default function PromoEditor({ initial, shopUrl, claims = {} }: { initial: Promo[]; shopUrl: string; claims?: Record<string, number> }) {
   const [promos, setPromos] = useState<Promo[]>(initial);
   const [saved, setSaved] = useState(JSON.stringify(initial));
   const [busy, setBusy] = useState<number | "save" | null>(null);
@@ -116,6 +116,11 @@ export default function PromoEditor({ initial, shopUrl }: { initial: Promo[]; sh
                     On
                   </label>
                   {p.slug && <span className="text-xs text-fog">Code {promoCode(p.slug)}</span>}
+                  {p.slug && (
+                    <a href={`/orders?kind=promo&promo=${encodeURIComponent(p.slug)}`} className="text-xs font-semibold text-mint hover:underline">
+                      {claims[p.slug] ?? 0} claimed
+                    </a>
+                  )}
                   <button
                     type="button"
                     onClick={() => setPromos((all) => all.filter((_, at) => at !== i))}

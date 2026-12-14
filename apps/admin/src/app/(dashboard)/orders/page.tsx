@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { OrderStatus } from "@stickypie/shared";
-import { ORDER_STATUSES, STATUS_LABELS } from "@stickypie/shared";
+import { ORDER_STATUSES, STATUS_LABELS, hasPhotoPuzzle, orderPromo } from "@stickypie/shared";
 import OrdersTable from "@/components/orders-table";
 import { pendingCartCount } from "@/lib/carts";
 import { getAdminDriver } from "@/lib/data";
@@ -12,11 +12,17 @@ export const metadata = { title: "Orders" };
 export default async function OrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; kind?: string; promo?: string }>;
 }) {
-  const { status } = await searchParams;
+  const { status, kind, promo } = await searchParams;
   const driver = await getAdminDriver();
-  const [all, carts] = await Promise.all([driver.listOrders(), pendingCartCount()]);
+  const [all, carts, promos] = await Promise.all([driver.listOrders(), pendingCartCount(), driver.getPromos()]);
+  const partnerOf = new Map(promos.map((p) => [p.slug, p.partner]));
+  // free partner claims, by promotion (paid or later; a claim is paid at once)
+  const claims = all.filter((o) => orderPromo(o) && o.status !== "cancelled");
+  const bySlug = new Map<string, number>();
+  for (const o of claims) bySlug.set(orderPromo(o)!, (bySlug.get(orderPromo(o)!) ?? 0) + 1);
+  const photo = all.filter(hasPhotoPuzzle);
 
   const counts: Partial<Record<OrderStatus, number>> = {};
   for (const order of all) {
@@ -24,7 +30,9 @@ export default async function OrdersPage({
   }
 
   const active = ORDER_STATUSES.includes(status as OrderStatus) ? (status as OrderStatus) : null;
-  const orders = active ? all.filter((o) => o.status === active) : all;
+  const shown = kind === "promo" ? claims.filter((o) => !promo || orderPromo(o) === promo) : kind === "photo" ? photo : all;
+  const orders = active ? shown.filter((o) => o.status === active) : shown;
+  const base = kind ? `/orders?kind=${kind}${promo ? `&promo=${encodeURIComponent(promo)}` : ""}&` : "/orders?";
 
   const chip = (isActive: boolean) =>
     `shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all ${
@@ -42,11 +50,17 @@ export default async function OrdersPage({
       </p>
 
       <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1">
-        <Link href="/orders" prefetch={false} className={chip(!active)}>
+        <Link href="/orders" prefetch={false} className={chip(!active && !kind)}>
           All ({all.length})
         </Link>
+        <Link href="/orders?kind=promo" prefetch={false} className={chip(kind === "promo" && !promo && !active)}>
+          🎁 Free promo ({claims.length})
+        </Link>
+        <Link href="/orders?kind=photo" prefetch={false} className={chip(kind === "photo" && !active)}>
+          🧩 Photo puzzle ({photo.length})
+        </Link>
         {ORDER_STATUSES.map((s) => (
-          <Link key={s} href={`/orders?status=${s}`} prefetch={false} className={chip(active === s)}>
+          <Link key={s} href={`${base}status=${s}`} prefetch={false} className={chip(active === s)}>
             {STATUS_LABELS[s]} ({counts[s] ?? 0})
           </Link>
         ))}
@@ -55,8 +69,18 @@ export default async function OrdersPage({
         </Link>
       </div>
 
+      {kind === "promo" && bySlug.size > 0 && (
+        <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
+          {[...bySlug].map(([slug, n]) => (
+            <Link key={slug} href={`/orders?kind=promo&promo=${encodeURIComponent(slug)}`} prefetch={false} className={chip(promo === slug && !active)}>
+              {partnerOf.get(slug) ?? slug} ({n})
+            </Link>
+          ))}
+        </div>
+      )}
+
       <div className="mt-4">
-        <OrdersTable orders={orders} />
+        <OrdersTable orders={orders} partners={Object.fromEntries(partnerOf)} />
       </div>
     </div>
   );
