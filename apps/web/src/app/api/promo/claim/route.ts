@@ -95,7 +95,8 @@ export async function POST(req: Request) {
           name: `${promo.partner} poster · Free poster sticker`,
           sizeInches: PROMO_STICKER_INCHES,
           // the whole poster, its own shape: "4″ — 2.25 × 4 in · Poster sticker"
-          sizeLabel: `${sizeLabel(PROMO_STICKER_INCHES, aspect)} · Poster sticker (whole poster, no crop)`,
+          // printed as the shopper saw it: a white die-cut border (4% of the width) round the uncropped poster
+          sizeLabel: `${sizeLabel(PROMO_STICKER_INCHES, aspect)} · Poster sticker, white die-cut border (whole poster, no crop)`,
         }
       : {
           name: `${promo.partner} poster · Free puzzle poster`,
