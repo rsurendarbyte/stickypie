@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Gift, Loader2, Truck } from "lucide-react";
+import { Gift, Loader2, Maximize2, Truck, X } from "lucide-react";
 import { INDIAN_STATES, PROMO_STICKER_INCHES, customerSchema, formatINR, promoRewardLabel, promoValue, type PromoReward } from "@stickypie/shared";
 import { SelectField, TextField } from "./field";
 import { PlayPuzzle } from "./photo-puzzle-maker";
@@ -193,6 +193,19 @@ function StickerPreview({ src }: { src: string }) {
   const down = size ? (PROMO_STICKER_INCHES * size.h) / long : null;
   const inches = (n: number) => n.toFixed(2).replace(/\.?0+$/, "");
   const cut = `${PEEL * 100}cqw`;
+  const [open, setOpen] = useState(false);
+  // full view: Esc closes, the page under it doesn't scroll
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
   return (
     <div className="flex flex-col items-center">
       <div className="grid w-full place-items-center overflow-hidden rounded-xl bg-[linear-gradient(135deg,#eef0f4,#dfe3ea)] px-6 py-8">
@@ -200,8 +213,11 @@ function StickerPreview({ src }: { src: string }) {
         {!size ? (
           <Loader2 className="my-24 size-7 animate-spin text-brand" />
         ) : (
-        <div
-          className="relative max-w-full -rotate-3 [container-type:inline-size]"
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="See your sticker full size"
+          className="relative block max-w-full -rotate-3 cursor-zoom-in [container-type:inline-size]"
           style={{
             // as tall as fits (48% of the screen), its own shape, border included
             width: `min(100%, calc(48dvh * ${(size.w / size.h).toFixed(4)} + ${BORDER * 2} * 48dvh * ${(size.w / size.h).toFixed(4)}))`,
@@ -234,7 +250,10 @@ function StickerPreview({ src }: { src: string }) {
               borderTopLeftRadius: "1.5cqw",
             }}
           />
-        </div>
+          <span className="absolute top-[7cqw] right-[7cqw] flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+            <Maximize2 className="size-3" /> Tap to see full
+          </span>
+        </button>
         )}
       </div>
       <p className="mt-2 text-center text-xs font-semibold text-fog">
@@ -242,6 +261,30 @@ function StickerPreview({ src }: { src: string }) {
           ? `Die-cut vinyl sticker, about ${inches(across)} × ${inches(down)} in, white border, whole poster`
           : "Die-cut vinyl sticker of your whole poster"}
       </p>
+      {open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Your sticker, full size"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-[95] flex flex-col items-center justify-center bg-black/85 p-4"
+        >
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label="Close"
+            className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 grid size-11 place-items-center rounded-full bg-white/15 text-white"
+          >
+            <X className="size-6" />
+          </button>
+          {/* straight and as big as the screen allows, in its white sticker border */}
+          <div className="rounded-[14px] bg-white p-[min(2.5vw,1.6dvh)] shadow-2xl">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt="Your poster sticker, full size" className="block max-h-[84dvh] w-auto max-w-[88vw] rounded-[8px] object-contain" />
+          </div>
+          <p className="mt-3 text-center text-xs font-semibold text-white/80">Tap anywhere to close</p>
+        </div>
+      )}
     </div>
   );
 }
