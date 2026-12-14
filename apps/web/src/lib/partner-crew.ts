@@ -4,9 +4,12 @@
 // with the partner key it gave us; it answers one word, never a phone or a name.
 //   match     the number is the driver's, a co-driver's or the booking person's: free
 //   no_match  the crew has numbers there and this isn't one: not free (₹150 + shipping)
-//   no_phone  the crew has no number there (walk-ins): free once per phone and email, as before
-//   unknown   no crew in the link, no such crew, the partner can't be asked or is down: as before
-export type CrewPhone = "match" | "no_match" | "no_phone" | "unknown";
+//   no_phone  the crew has no number there (walk-ins): free once per crew
+//   no_crew   a partner that checks crews, but no crew in the link or no such crew there: not free
+//             (old links from before the check, or a made-up crew id)
+//   unknown   not a partner that checks crews, or the partner can't be asked or is down:
+//             free once per phone and email, as before (a crew isn't charged for an outage)
+export type CrewPhone = "match" | "no_match" | "no_phone" | "no_crew" | "unknown";
 
 const PARTNERS: Record<string, { url?: string; key?: string }> = {
   offroadhunters: {
@@ -15,10 +18,25 @@ const PARTNERS: Record<string, { url?: string; key?: string }> = {
   },
 };
 
+/**
+ * The crew from the partner's poster address when the link has no crew= (result emails sent before
+ * crew= existed, links a browser kept): OffroadHunters names its crew posters
+ * …/event-images/<event>/crew-<crew id>[-story].jpg.
+ */
+export function crewFromPoster(slug: string, img: string | undefined): string | undefined {
+  if (slug !== "offroadhunters" || !img) return undefined;
+  const m = img.match(/\/crew-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-story)?\.(?:jpe?g|png|webp)(?:$|\?)/i);
+  return m?.[1].toLowerCase();
+}
+
 export async function crewPhone(slug: string, crew: string | undefined, phone: string): Promise<CrewPhone> {
   const partner = PARTNERS[slug];
-  if (!crew || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(crew)) return "unknown";
-  if (!partner?.url || !partner.key) return "unknown";
+  if (!partner) return "unknown";
+  if (!crew || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(crew)) return "no_crew";
+  if (!partner.url || !partner.key) {
+    console.error("[promo claim] crew phone check not configured", slug);
+    return "unknown";
+  }
   try {
     const res = await fetch(partner.url, {
       method: "POST",
@@ -32,6 +50,8 @@ export async function crewPhone(slug: string, crew: string | undefined, phone: s
       return "unknown";
     }
     const { result } = (await res.json()) as { result?: unknown };
+    // the partner's own "unknown" means it has no such crew
+    if (result === "unknown") return "no_crew";
     return result === "match" || result === "no_match" || result === "no_phone" ? result : "unknown";
   } catch (err) {
     console.error("[promo claim] crew phone check", err);
