@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Gift, Loader2, MapPin, Maximize2, Truck, X } from "lucide-react";
 import { INDIAN_STATES, PROMO_STICKER_INCHES, customerSchema, formatINR, promoRewardLabel, promoValue, type PromoReward } from "@stickypie/shared";
 import { SelectField, TextField } from "./field";
@@ -429,42 +429,57 @@ function StickerReel({
     return () => mq.removeEventListener("change", update);
   }, []);
 
+  // the offer to buy, scrolled into view when it appears (the Buy button itself stays pinned below)
+  const offerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (offer) offerRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [offer]);
+
+  // phones: the sheet's title stays at the top and its button at the bottom, the fields scroll between them
   const form = (
-    <form onSubmit={onSubmit} noValidate onClick={(e) => e.stopPropagation()} className={wide ? "" : "max-h-[90dvh] overflow-y-auto rounded-t-3xl bg-ink px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-snow shadow-2xl"}>
-      {!wide && <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-snow/20" />}
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-display text-lg font-bold">Where do we send it?</h2>
-        {!wide && (
-          <button type="button" onClick={() => setSheet(false)} aria-label="Close" className="grid size-9 place-items-center rounded-full text-fog hover:bg-snow/5">
-            <X className="size-5" />
-          </button>
+    <form onSubmit={onSubmit} noValidate onClick={(e) => e.stopPropagation()} className={wide ? "" : "flex max-h-[90dvh] flex-col overflow-hidden rounded-t-3xl bg-ink text-snow shadow-2xl"}>
+      <div className={wide ? "" : "shrink-0 px-4 pt-2"}>
+        {!wide && <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-snow/20" />}
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-display text-lg font-bold">Where do we send it?</h2>
+          {!wide && (
+            <button type="button" onClick={() => setSheet(false)} aria-label="Close" className="grid size-9 place-items-center rounded-full text-fog hover:bg-snow/5">
+              <X className="size-5" />
+            </button>
+          )}
+        </div>
+      </div>
+      <div className={wide ? "" : "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4"}>
+        {children}
+        {error && <p className="mt-3 rounded-lg bg-brand/10 px-3 py-2 text-sm font-semibold text-brand">{error}</p>}
+        {offer && (
+          <div ref={offerRef} className="mt-4 scroll-mb-4 rounded-2xl border-2 border-brand bg-brand/5 p-3">
+            <p className="font-display text-base font-bold">{offer.code === "already_claimed" ? "Already claimed" : offer.code === "no_crew" ? "Open it from your result page" : "Not this crew's number"}</p>
+            <p className="mt-0.5 text-xs text-fog">{offer.message}</p>
+            <p className="mt-2 text-sm font-semibold">Want {offer.code === "already_claimed" ? "another one" : "it anyway"}? You can buy it.</p>
+            <dl className="mt-1.5 space-y-0.5 text-xs text-fog">
+              <div className="flex justify-between"><dt>{PROMO_STICKER_INCHES}″ poster sticker</dt><dd>{formatINR(offer.price)}</dd></div>
+              <div className="flex justify-between"><dt>Shipping</dt><dd>{formatINR(offer.shipping)}</dd></div>
+              {offer.gst > 0 && <div className="flex justify-between"><dt>GST</dt><dd>{formatINR(offer.gst)}</dd></div>}
+              <div className="flex justify-between border-t border-line pt-1 text-sm font-bold text-snow"><dt>Total</dt><dd>{formatINR(offer.total)}</dd></div>
+            </dl>
+          </div>
         )}
       </div>
-      {children}
-      {error && <p className="mt-3 rounded-lg bg-brand/10 px-3 py-2 text-sm font-semibold text-brand">{error}</p>}
-      {offer ? (
-        <div className="mt-4 rounded-2xl border-2 border-brand bg-brand/5 p-3">
-          <p className="font-display text-base font-bold">{offer.code === "already_claimed" ? "Already claimed" : "Not this crew's number"}</p>
-          <p className="mt-0.5 text-xs text-fog">{offer.message}</p>
-          <p className="mt-2 text-sm font-semibold">Want {offer.code === "already_claimed" ? "another one" : "it anyway"}? You can buy it.</p>
-          <dl className="mt-1.5 space-y-0.5 text-xs text-fog">
-            <div className="flex justify-between"><dt>{PROMO_STICKER_INCHES}″ poster sticker</dt><dd>{formatINR(offer.price)}</dd></div>
-            <div className="flex justify-between"><dt>Shipping</dt><dd>{formatINR(offer.shipping)}</dd></div>
-            {offer.gst > 0 && <div className="flex justify-between"><dt>GST</dt><dd>{formatINR(offer.gst)}</dd></div>}
-            <div className="flex justify-between border-t border-line pt-1 text-sm font-bold text-snow"><dt>Total</dt><dd>{formatINR(offer.total)}</dd></div>
-          </dl>
-          <button type="button" disabled={busy} onClick={onPay} className="peel-btn peel-btn--brand mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-bold">
+      <div className={wide ? "mt-4" : "shrink-0 border-t border-line bg-ink px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_20px_rgba(0,0,0,0.25)]"}>
+        {offer ? (
+          <button type="button" disabled={busy} onClick={onPay} className="peel-btn peel-btn--brand flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-bold">
             {busy && <Loader2 className="size-4 animate-spin" />} Buy it for {formatINR(offer.total)}
           </button>
-        </div>
-      ) : (
-        <>
-          <button type="submit" disabled={busy} className="peel-btn peel-btn--brand mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-bold">
-            {busy && <Loader2 className="size-4 animate-spin" />} Send my free sticker
-          </button>
-          <p className="mt-2 text-center text-[11px] text-fog">{perCrew ? "One per crew" : "One per person"} · nothing to pay</p>
-        </>
-      )}
+        ) : (
+          <>
+            <button type="submit" disabled={busy} className="peel-btn peel-btn--brand flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-bold">
+              {busy && <Loader2 className="size-4 animate-spin" />} Send my free sticker
+            </button>
+            <p className="mt-2 text-center text-[11px] text-fog">{perCrew ? "One per crew" : "One per person"} · nothing to pay</p>
+          </>
+        )}
+      </div>
     </form>
   );
 
