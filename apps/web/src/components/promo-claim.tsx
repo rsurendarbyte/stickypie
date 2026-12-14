@@ -169,25 +169,77 @@ export default function PromoClaim({ slug, img }: { slug: string; img: string | 
   );
 }
 
-/** The poster as its sticker: the whole picture, its own shape, never cropped. */
+/** Share of the sticker's width taken by its white die-cut border, on every side (the print gets the same). */
+const BORDER = 0.04;
+/** The peeled corner's size, as a share of the sticker's width. */
+const PEEL = 0.13;
+
+/**
+ * The poster as its sticker: the whole picture in its own shape (never
+ * cropped) inside a white die-cut border with rounded corners, lying a little
+ * tilted with a soft shadow and the bottom corner peeling up.
+ */
 function StickerPreview({ src }: { src: string }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const tall = size ? (PROMO_STICKER_INCHES * Math.min(size.w, size.h)) / Math.max(size.w, size.h) : null;
+  // the poster's shape first, so the sticker is drawn at its real proportion
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => setSize({ w: img.naturalWidth, h: img.naturalHeight });
+    img.src = src;
+  }, [src]);
+  const long = size ? Math.max(size.w, size.h) : 1;
+  const across = size ? (PROMO_STICKER_INCHES * size.w) / long : null;
+  const down = size ? (PROMO_STICKER_INCHES * size.h) / long : null;
+  const inches = (n: number) => n.toFixed(2).replace(/\.?0+$/, "");
+  const cut = `${PEEL * 100}cqw`;
   return (
     <div className="flex flex-col items-center">
-      <div className="grid w-full place-items-center rounded-xl bg-[repeating-conic-gradient(#f1f2f5_0_25%,#fff_0_50%)] bg-[length:20px_20px] p-6">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={src}
-          alt="Your poster sticker"
-          onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-          className="max-h-[52dvh] w-auto max-w-full rounded-lg object-contain shadow-[0_10px_24px_-10px_rgba(16,24,40,0.5)] ring-4 ring-white"
-        />
+      <div className="grid w-full place-items-center overflow-hidden rounded-xl bg-[linear-gradient(135deg,#eef0f4,#dfe3ea)] px-6 py-8">
+        {/* the container: cqw below = a share of the sticker's width */}
+        {!size ? (
+          <Loader2 className="my-24 size-7 animate-spin text-brand" />
+        ) : (
+        <div
+          className="relative max-w-full -rotate-3 [container-type:inline-size]"
+          style={{
+            // as tall as fits (48% of the screen), its own shape, border included
+            width: `min(100%, calc(48dvh * ${(size.w / size.h).toFixed(4)} + ${BORDER * 2} * 48dvh * ${(size.w / size.h).toFixed(4)}))`,
+            filter: "drop-shadow(0 14px 18px rgba(16,24,40,0.28)) drop-shadow(0 2px 3px rgba(16,24,40,0.18))",
+          }}
+        >
+          <div
+            className="rounded-[5cqw] bg-white"
+            style={{
+              padding: `${BORDER * 100}cqw`,
+              clipPath: `polygon(0 0, 100% 0, 100% calc(100% - ${cut}), calc(100% - ${cut}) 100%, 0 100%)`,
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={src}
+              alt="Your poster sticker"
+              draggable={false}
+              className="block h-auto w-full rounded-[2.5cqw] select-none"
+            />
+          </div>
+          {/* the corner lifting off its backing: the flap shows the sticker's white back */}
+          <span
+            aria-hidden
+            className="absolute right-0 bottom-0 aspect-square"
+            style={{
+              width: cut,
+              background: "linear-gradient(135deg, #ffffff 0%, #f3f4f7 45%, #cfd5de 100%)",
+              clipPath: "polygon(0 0, 100% 0, 0 100%)",
+              borderTopLeftRadius: "1.5cqw",
+            }}
+          />
+        </div>
+        )}
       </div>
       <p className="mt-2 text-center text-xs font-semibold text-fog">
-        {size && tall
-          ? `Printed as a sticker about ${(size.w < size.h ? tall : PROMO_STICKER_INCHES).toFixed(2).replace(/\.?0+$/, "")} × ${(size.w < size.h ? PROMO_STICKER_INCHES : tall).toFixed(2).replace(/\.?0+$/, "")} in, whole poster, no crop`
-          : "Your whole poster, no crop"}
+        {across && down
+          ? `Die-cut vinyl sticker, about ${inches(across)} × ${inches(down)} in, white border, whole poster`
+          : "Die-cut vinyl sticker of your whole poster"}
       </p>
     </div>
   );
