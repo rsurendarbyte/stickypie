@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Download, Eye, ImageUp, Printer } from "lucide-react";
-import { formatDateTime, formatINR, isPosterItem, needsArtwork, orderCode, posterSizeLabel } from "@stickypie/shared";
+import { formatDateTime, formatINR, isPosterItem, needsArtwork, orderCode, orderPromo, posterSizeLabel } from "@stickypie/shared";
 import AvatarOrderPrompts from "@/components/avatar-order-prompts";
 import { avatarPoseSets } from "@/lib/avatar-prompts";
 import FinishedStickers from "@/components/finished-stickers";
@@ -319,7 +319,9 @@ export default async function OrderDetailPage({
             <dl className="mt-3 space-y-1.5 text-sm">
               <div className="flex justify-between">
                 <dt className="text-fog">Provider</dt>
-                <dd>{order.paymentProvider === "cashfree"
+                <dd>{orderPromo(order)
+                  ? `Free · ${orderPromo(order)} promo`
+                  : order.paymentProvider === "cashfree"
                     ? "Cashfree"
                     : order.paymentProvider === "razorpay"
                       ? "Razorpay"

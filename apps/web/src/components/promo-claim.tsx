@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Gift, Loader2, Maximize2, Truck, X } from "lucide-react";
+import { Gift, Loader2, MapPin, Maximize2, Truck, X } from "lucide-react";
 import { INDIAN_STATES, PROMO_STICKER_INCHES, customerSchema, formatINR, promoRewardLabel, promoValue, type PromoReward } from "@stickypie/shared";
 import { SelectField, TextField } from "./field";
 import { PlayPuzzle } from "./photo-puzzle-maker";
@@ -12,6 +12,7 @@ import { journey } from "@/lib/journey";
 type Promo = { slug: string; partner: string; image: string; reward: PromoReward };
 const EMPTY = { name: "", phone: "", email: "", address1: "", address2: "", city: "", state: "", pincode: "" };
 type Form = typeof EMPTY;
+const NOT_INDIA = "We deliver only within India. Please enter a valid Indian PIN code.";
 
 /**
  * /photo-puzzle?promo=<slug>: a partner's winner sees the partner's poster as a
@@ -44,7 +45,12 @@ export default function PromoClaim({ slug, img, poster: uploaded = null }: { slu
     setErrors((all) => ({ ...all, [key]: undefined }));
     if (key === "pincode" && /^[1-9]\d{5}$/.test(value)) {
       void lookupPincode(value).then((pin) => {
-        if (pin.status === "ok") setForm((f) => ({ ...f, city: f.city || pin.city, state: pin.state ?? f.state }));
+        if (pin.status === "ok") {
+          setForm((f) => ({ ...f, city: pin.city, state: pin.state ?? f.state }));
+          setErrors((all) => ({ ...all, pincode: undefined, city: undefined, state: undefined }));
+        } else if (pin.status === "notfound") {
+          setErrors((all) => ({ ...all, pincode: NOT_INDIA }));
+        }
       });
     }
   };
@@ -59,6 +65,12 @@ export default function PromoClaim({ slug, img, poster: uploaded = null }: { slu
       setErrors(next);
       return;
     }
+    // Same as checkout: only a PIN India Post doesn't know blocks the claim;
+    // if the lookup service is down the server still checks the address.
+    if ((await lookupPincode(parsed.data.pincode)).status === "notfound") {
+      setErrors((all) => ({ ...all, pincode: NOT_INDIA }));
+      return;
+    }
     setBusy(true);
     setError(null);
     const res = await fetch("/api/promo/claim", {
@@ -69,6 +81,10 @@ export default function PromoClaim({ slug, img, poster: uploaded = null }: { slu
     const data = res ? await res.json().catch(() => ({})) : {};
     if (!res?.ok || !data.orderId) {
       setBusy(false);
+      if (data.code === "outside_india" && typeof data.error === "string") {
+        setErrors((all) => ({ ...all, pincode: data.error }));
+        return;
+      }
       setError(typeof data.error === "string" ? data.error : "Couldn't send your claim. Check your connection and try again.");
       return;
     }
@@ -96,6 +112,11 @@ export default function PromoClaim({ slug, img, poster: uploaded = null }: { slu
   }
 
   const fields = (
+        <>
+        <p className="mt-1 flex items-center gap-2 rounded-xl bg-mint/[0.08] px-3 py-2 text-xs font-semibold text-snow">
+          <MapPin className="size-3.5 shrink-0 text-mint" />
+          We deliver only within India. Enter an Indian address and PIN code.
+        </p>
         <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
           <TextField label="Full name" autoComplete="name" value={form.name} onChange={set("name")} error={errors.name} className="sm:col-span-2" />
           <TextField label="Mobile number" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={form.phone} onChange={set("phone")} error={errors.phone} />
@@ -115,6 +136,7 @@ export default function PromoClaim({ slug, img, poster: uploaded = null }: { slu
             ))}
           </SelectField>
         </div>
+        </>
   );
 
   if (promo.reward === "sticker") {
@@ -192,10 +214,12 @@ const PEEL = 0.13;
  */
 function StickerPreview({ src, dark = false, tall = 48 }: { src: string; /** on the reel's dark backdrop: no grey box, light caption */ dark?: boolean; /** how tall it may be, in % of the screen */ tall?: number }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const [broken, setBroken] = useState(false);
   // the poster's shape first, so the sticker is drawn at its real proportion
   useEffect(() => {
     const img = new Image();
     img.onload = () => setSize({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onerror = () => setBroken(true);
     img.src = src;
   }, [src]);
   const long = size ? Math.max(size.w, size.h) : 1;
@@ -220,7 +244,11 @@ function StickerPreview({ src, dark = false, tall = 48 }: { src: string; /** on 
     <div className="flex w-full flex-col items-center">
       <div className={`grid w-full place-items-center ${dark ? "px-4 py-2" : "overflow-hidden rounded-xl bg-[linear-gradient(135deg,#eef0f4,#dfe3ea)] px-6 py-8"}`}>
         {/* the container: cqw below = a share of the sticker's width */}
-        {!size ? (
+        {broken ? (
+          <p className={`my-16 max-w-xs text-center text-sm font-semibold ${dark ? "text-white/80" : "text-fog"}`}>
+            Your poster isn&apos;t available right now. Open the offer again from your result page.
+          </p>
+        ) : !size ? (
           <Loader2 className="my-24 size-7 animate-spin text-brand" />
         ) : (
         <button
@@ -331,63 +359,98 @@ function StickerReel({
       document.body.style.overflow = overflow;
     };
   }, []);
+  // desktop (wide screens): sticker left, the address form right away beside it;
+  // phones: the reel, with the form in a sheet behind "Get it free"
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 900px)");
+    const update = () => setWide(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  const form = (
+    <form onSubmit={onSubmit} noValidate onClick={(e) => e.stopPropagation()} className={wide ? "" : "max-h-[90dvh] overflow-y-auto rounded-t-3xl bg-ink px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-snow shadow-2xl"}>
+      {!wide && <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-snow/20" />}
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="font-display text-lg font-bold">Where do we send it?</h2>
+        {!wide && (
+          <button type="button" onClick={() => setSheet(false)} aria-label="Close" className="grid size-9 place-items-center rounded-full text-fog hover:bg-snow/5">
+            <X className="size-5" />
+          </button>
+        )}
+      </div>
+      {children}
+      {error && <p className="mt-3 rounded-lg bg-brand/10 px-3 py-2 text-sm font-semibold text-brand">{error}</p>}
+      <button type="submit" disabled={busy} className="peel-btn peel-btn--brand mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-bold">
+        {busy && <Loader2 className="size-4 animate-spin" />} Send my free sticker
+      </button>
+      <p className="mt-2 text-center text-[11px] text-fog">One per person · nothing to pay</p>
+    </form>
+  );
+
   return (
-    <div className="fixed inset-0 z-[70] overflow-hidden bg-[#0d0e13] text-white">
+    <div className={`fixed inset-0 z-[70] bg-[#0d0e13] text-white ${wide ? "overflow-y-auto" : "overflow-hidden"}`}>
       {/* the poster itself, blurred, as the backdrop */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="" aria-hidden className="absolute inset-0 size-full scale-125 object-cover opacity-50 blur-2xl" />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/10 to-black/80" />
+      <img src={src} alt="" aria-hidden className="pointer-events-none fixed inset-0 size-full scale-125 object-cover opacity-50 blur-2xl" />
+      <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-black/50 via-black/10 to-black/80" />
 
-      <div className="relative flex h-full flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <div className="flex items-center justify-between">
-          <PageLink href="/" className="font-display text-base font-bold tracking-tight">
-            StickyPie<span className="text-brand">.in</span>
-          </PageLink>
-          <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold tracking-wide uppercase backdrop-blur-md">🎁 From {partner}</span>
+      {wide ? (
+        <div className="relative mx-auto flex min-h-full max-w-6xl flex-col px-8 py-6">
+          <div className="flex items-center justify-between">
+            <PageLink href="/" className="font-display text-lg font-bold tracking-tight">
+              StickyPie<span className="text-brand">.in</span>
+            </PageLink>
+            <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold tracking-wide uppercase backdrop-blur-md">🎁 From {partner}</span>
+          </div>
+          <div className="grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,440px)] items-center gap-12 py-6">
+            <StickerPreview src={src} dark tall={72} />
+            <div>
+              <p className="font-display text-[44px] leading-none font-bold">
+                FREE <span className="text-white/60">sticker</span>
+              </p>
+              <p className="mt-2 mb-5 text-sm font-semibold text-white/70">4″ die-cut vinyl of your {partner} poster · free delivery</p>
+              <div className="rounded-3xl bg-ink/95 p-5 text-snow shadow-2xl">{form}</div>
+            </div>
+          </div>
         </div>
+      ) : (
+        <>
+          <div className="relative flex h-full flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="flex items-center justify-between">
+              <PageLink href="/" className="font-display text-base font-bold tracking-tight">
+                StickyPie<span className="text-brand">.in</span>
+              </PageLink>
+              <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold tracking-wide uppercase backdrop-blur-md">🎁 From {partner}</span>
+            </div>
 
-        <div className="flex min-h-0 w-full flex-1 items-center">
-          <StickerPreview src={src} dark tall={62} />
-        </div>
+            <div className="flex min-h-0 w-full flex-1 items-center">
+              <StickerPreview src={src} dark tall={62} />
+            </div>
 
-        <div className="text-center">
-          <p className="font-display text-[28px] leading-none font-bold">
-            FREE <span className="text-white/60">sticker</span>
-          </p>
-          <p className="mt-1.5 text-xs font-semibold text-white/70">4″ die-cut vinyl · free delivery</p>
-          <button
-            type="button"
-            onClick={() => setSheet(true)}
-            className="peel-btn peel-btn--brand mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-full text-base font-bold"
-          >
-            Get it free <Gift className="size-5" />
-          </button>
-        </div>
-      </div>
-
-      {sheet && (
-        <div className="absolute inset-0 z-10 flex flex-col justify-end bg-black/50" onClick={() => !busy && setSheet(false)}>
-          <form
-            onSubmit={onSubmit}
-            noValidate
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[90dvh] overflow-y-auto rounded-t-3xl bg-ink px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-snow shadow-2xl"
-          >
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-snow/20" />
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold">Where do we send it?</h2>
-              <button type="button" onClick={() => setSheet(false)} aria-label="Close" className="grid size-9 place-items-center rounded-full text-fog hover:bg-snow/5">
-                <X className="size-5" />
+            <div className="text-center">
+              <p className="font-display text-[28px] leading-none font-bold">
+                FREE <span className="text-white/60">sticker</span>
+              </p>
+              <p className="mt-1.5 text-xs font-semibold text-white/70">4″ die-cut vinyl · free delivery</p>
+              <button
+                type="button"
+                onClick={() => setSheet(true)}
+                className="peel-btn peel-btn--brand mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-full text-base font-bold"
+              >
+                Get it free <Gift className="size-5" />
               </button>
             </div>
-            {children}
-            {error && <p className="mt-3 rounded-lg bg-brand/10 px-3 py-2 text-sm font-semibold text-brand">{error}</p>}
-            <button type="submit" disabled={busy} className="peel-btn peel-btn--brand mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-bold">
-              {busy && <Loader2 className="size-4 animate-spin" />} Send my free sticker
-            </button>
-            <p className="mt-2 text-center text-[11px] text-fog">One per person · nothing to pay</p>
-          </form>
-        </div>
+          </div>
+
+          {sheet && (
+            <div className="absolute inset-0 z-10 flex flex-col justify-end bg-black/50" onClick={() => !busy && setSheet(false)}>
+              {form}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

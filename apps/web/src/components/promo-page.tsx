@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import PromoClaim from "./promo-claim";
 
-/** /poster-sticker?promo=<slug>&poster=<uploaded id> (or &img=<address>): a partner winner's free poster (the reward is the promotion's). */
+/** /poster-sticker?promo=<slug>&poster=<uploaded id> (or &src=<address>, also img=): a partner winner's free poster (the reward is the promotion's). */
 export default function PromoPage() {
   const [promo, setPromo] = useState<{ slug: string; img: string | null; poster: string | null } | null | undefined>(undefined);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const slug = q.get("promo");
-    setPromo(slug ? { slug, img: q.get("img") ?? q.get("image"), poster: q.get("poster") } : null);
+    setPromo(slug ? { slug, img: q.get("src") ?? q.get("img") ?? q.get("image"), poster: q.get("poster") } : null);
   }, []);
   if (promo === undefined) return null;
   if (!promo) {
