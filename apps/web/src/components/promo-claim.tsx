@@ -95,41 +95,7 @@ export default function PromoClaim({ slug, img, poster: uploaded = null }: { slu
     );
   }
 
-  return (
-    <>
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-mint/10 px-2.5 py-1 text-[11px] font-bold tracking-wide text-mint uppercase">
-      Free · from {promo.partner}
-    </span>
-    <h1 className="mt-2 font-display text-[26px] leading-[1.1] font-bold sm:text-[40px]">
-      You won a free {promo.reward === "sticker" ? "poster sticker" : "puzzle poster"}!
-    </h1>
-    <p className="mt-1.5 max-w-2xl text-sm text-fog sm:text-base">Enter your address and we&apos;ll send it. Nothing to pay.</p>
-    <div className="mt-4 grid gap-5 sm:mt-6 lg:grid-cols-[minmax(0,420px)_1fr] lg:gap-10">
-      <div className="rounded-2xl border border-line bg-panel/40 p-3 sm:p-4">
-        <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
-          <Gift className="size-4 text-brand" /> Your free poster from {promo.partner}
-        </p>
-        {promo.reward === "sticker" ? <StickerPreview src={promo.image} /> : <PlayPuzzle src={promo.image} />}
-      </div>
-
-      <form onSubmit={claim} noValidate>
-        <div className="rounded-xl border-2 border-brand bg-brand/5 p-3">
-          <p className="font-display text-base font-bold">{promoRewardLabel(promo.reward)}</p>
-          <p className="text-[11px] text-fog">
-            {promo.reward === "sticker"
-              ? `Your whole poster, about ${PROMO_STICKER_INCHES} in tall · die-cut vinyl`
-              : "9 cards of 4×6 in · premium poster paper"}
-          </p>
-          <p className="mt-1 flex items-baseline gap-2">
-            <span className="text-xl font-bold text-mint">FREE</span>
-            <span className="text-sm text-fog line-through">{formatINR(promoValue(promo.reward))}</span>
-          </p>
-          <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-mint">
-            <Truck className="size-3.5" /> Shipping free too. Nothing to pay.
-          </p>
-        </div>
-
-        <h2 className="mt-5 font-display text-lg font-bold">Where should we send it?</h2>
+  const fields = (
         <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
           <TextField label="Full name" autoComplete="name" value={form.name} onChange={set("name")} error={errors.name} className="sm:col-span-2" />
           <TextField label="Mobile number" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={form.phone} onChange={set("phone")} error={errors.phone} />
@@ -149,6 +115,50 @@ export default function PromoClaim({ slug, img, poster: uploaded = null }: { slu
             ))}
           </SelectField>
         </div>
+  );
+
+  if (promo.reward === "sticker") {
+    return (
+      <StickerReel src={promo.image} partner={promo.partner} onSubmit={claim} busy={busy} error={error}>
+        {fields}
+      </StickerReel>
+    );
+  }
+
+  return (
+    <>
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-mint/10 px-2.5 py-1 text-[11px] font-bold tracking-wide text-mint uppercase">
+      Free · from {promo.partner}
+    </span>
+    <h1 className="mt-2 font-display text-[26px] leading-[1.1] font-bold sm:text-[40px]">
+      You won a free puzzle poster!
+    </h1>
+    <p className="mt-1.5 max-w-2xl text-sm text-fog sm:text-base">Enter your address and we&apos;ll send it. Nothing to pay.</p>
+    <div className="mt-4 grid gap-5 sm:mt-6 lg:grid-cols-[minmax(0,420px)_1fr] lg:gap-10">
+      <div className="rounded-2xl border border-line bg-panel/40 p-3 sm:p-4">
+        <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+          <Gift className="size-4 text-brand" /> Your free poster from {promo.partner}
+        </p>
+        <PlayPuzzle src={promo.image} />
+      </div>
+
+      <form onSubmit={claim} noValidate>
+        <div className="rounded-xl border-2 border-brand bg-brand/5 p-3">
+          <p className="font-display text-base font-bold">{promoRewardLabel(promo.reward)}</p>
+          <p className="text-[11px] text-fog">
+            9 cards of 4×6 in · premium poster paper
+          </p>
+          <p className="mt-1 flex items-baseline gap-2">
+            <span className="text-xl font-bold text-mint">FREE</span>
+            <span className="text-sm text-fog line-through">{formatINR(promoValue(promo.reward))}</span>
+          </p>
+          <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-mint">
+            <Truck className="size-3.5" /> Shipping free too. Nothing to pay.
+          </p>
+        </div>
+
+        <h2 className="mt-5 font-display text-lg font-bold">Where should we send it?</h2>
+        {fields}
         {error && <p className="mt-3 rounded-lg bg-brand/10 px-3 py-2 text-sm font-semibold text-brand">{error}</p>}
         <p className="mt-3 text-[11px] text-fog">One free poster per person. Only the {promo.partner} poster is free.</p>
         {/* phones: the claim button stays on screen */}
@@ -180,7 +190,7 @@ const PEEL = 0.13;
  * cropped) inside a white die-cut border with rounded corners, lying a little
  * tilted with a soft shadow and the bottom corner peeling up.
  */
-function StickerPreview({ src }: { src: string }) {
+function StickerPreview({ src, dark = false, tall = 48 }: { src: string; /** on the reel's dark backdrop: no grey box, light caption */ dark?: boolean; /** how tall it may be, in % of the screen */ tall?: number }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   // the poster's shape first, so the sticker is drawn at its real proportion
   useEffect(() => {
@@ -207,8 +217,8 @@ function StickerPreview({ src }: { src: string }) {
     };
   }, [open]);
   return (
-    <div className="flex flex-col items-center">
-      <div className="grid w-full place-items-center overflow-hidden rounded-xl bg-[linear-gradient(135deg,#eef0f4,#dfe3ea)] px-6 py-8">
+    <div className="flex w-full flex-col items-center">
+      <div className={`grid w-full place-items-center ${dark ? "px-4 py-2" : "overflow-hidden rounded-xl bg-[linear-gradient(135deg,#eef0f4,#dfe3ea)] px-6 py-8"}`}>
         {/* the container: cqw below = a share of the sticker's width */}
         {!size ? (
           <Loader2 className="my-24 size-7 animate-spin text-brand" />
@@ -220,7 +230,7 @@ function StickerPreview({ src }: { src: string }) {
           className="relative block max-w-full -rotate-3 cursor-zoom-in [container-type:inline-size]"
           style={{
             // as tall as fits (48% of the screen), its own shape, border included
-            width: `min(100%, calc(48dvh * ${(size.w / size.h).toFixed(4)} + ${BORDER * 2} * 48dvh * ${(size.w / size.h).toFixed(4)}))`,
+            width: `min(100%, calc(${tall}dvh * ${(size.w / size.h).toFixed(4)} * ${1 + BORDER * 2}))`,
             filter: "drop-shadow(0 14px 18px rgba(16,24,40,0.28)) drop-shadow(0 2px 3px rgba(16,24,40,0.18))",
           }}
         >
@@ -250,13 +260,13 @@ function StickerPreview({ src }: { src: string }) {
               borderTopLeftRadius: "1.5cqw",
             }}
           />
-          <span className="absolute top-[7cqw] right-[7cqw] flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
-            <Maximize2 className="size-3" /> Tap to see full
+          <span aria-hidden className="absolute bottom-[7cqw] left-[7cqw] grid size-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm">
+            <Maximize2 className="size-4" />
           </span>
         </button>
         )}
       </div>
-      <p className="mt-2 text-center text-xs font-semibold text-fog">
+      <p className={`mt-2 text-center text-xs font-semibold ${dark ? "hidden" : "text-fog"}`}>
         {across && down
           ? `Die-cut vinyl sticker, about ${inches(across)} × ${inches(down)} in, white border, whole poster`
           : "Die-cut vinyl sticker of your whole poster"}
@@ -283,6 +293,100 @@ function StickerPreview({ src }: { src: string }) {
             <img src={src} alt="Your poster sticker, full size" className="block max-h-[84dvh] w-auto max-w-[88vw] rounded-[8px] object-contain" />
           </div>
           <p className="mt-3 text-center text-xs font-semibold text-white/80">Tap anywhere to close</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The free sticker, reel style: the poster fills a dark screen (a blurred copy
+ * of itself behind), few words, one big button. The address form slides up
+ * in a sheet only when they tap it.
+ */
+function StickerReel({
+  src,
+  partner,
+  onSubmit,
+  busy,
+  error,
+  children,
+}: {
+  src: string;
+  partner: string;
+  onSubmit: (e: React.FormEvent) => void;
+  busy: boolean;
+  error: string | null;
+  children: React.ReactNode;
+}) {
+  const [sheet, setSheet] = useState(false);
+  // an error from the claim shows in the sheet, so it opens again
+  useEffect(() => {
+    if (error) setSheet(true);
+  }, [error]);
+  useEffect(() => {
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+  return (
+    <div className="fixed inset-0 z-[70] overflow-hidden bg-[#0d0e13] text-white">
+      {/* the poster itself, blurred, as the backdrop */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" aria-hidden className="absolute inset-0 size-full scale-125 object-cover opacity-50 blur-2xl" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/10 to-black/80" />
+
+      <div className="relative flex h-full flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between">
+          <PageLink href="/" className="font-display text-base font-bold tracking-tight">
+            StickyPie<span className="text-brand">.in</span>
+          </PageLink>
+          <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold tracking-wide uppercase backdrop-blur-md">🎁 From {partner}</span>
+        </div>
+
+        <div className="flex min-h-0 w-full flex-1 items-center">
+          <StickerPreview src={src} dark tall={62} />
+        </div>
+
+        <div className="text-center">
+          <p className="font-display text-[28px] leading-none font-bold">
+            FREE <span className="text-white/60">sticker</span>
+          </p>
+          <p className="mt-1.5 text-xs font-semibold text-white/70">4″ die-cut vinyl · free delivery</p>
+          <button
+            type="button"
+            onClick={() => setSheet(true)}
+            className="peel-btn peel-btn--brand mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-full text-base font-bold"
+          >
+            Get it free <Gift className="size-5" />
+          </button>
+        </div>
+      </div>
+
+      {sheet && (
+        <div className="absolute inset-0 z-10 flex flex-col justify-end bg-black/50" onClick={() => !busy && setSheet(false)}>
+          <form
+            onSubmit={onSubmit}
+            noValidate
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90dvh] overflow-y-auto rounded-t-3xl bg-ink px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-snow shadow-2xl"
+          >
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-snow/20" />
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold">Where do we send it?</h2>
+              <button type="button" onClick={() => setSheet(false)} aria-label="Close" className="grid size-9 place-items-center rounded-full text-fog hover:bg-snow/5">
+                <X className="size-5" />
+              </button>
+            </div>
+            {children}
+            {error && <p className="mt-3 rounded-lg bg-brand/10 px-3 py-2 text-sm font-semibold text-brand">{error}</p>}
+            <button type="submit" disabled={busy} className="peel-btn peel-btn--brand mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-bold">
+              {busy && <Loader2 className="size-4 animate-spin" />} Send my free sticker
+            </button>
+            <p className="mt-2 text-center text-[11px] text-fog">One per person · nothing to pay</p>
+          </form>
         </div>
       )}
     </div>
