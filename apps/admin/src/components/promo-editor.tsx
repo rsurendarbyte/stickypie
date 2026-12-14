@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Copy, ImageUp, Plus, Trash2 } from "lucide-react";
-import { promoCode, type Promo } from "@stickypie/shared";
+import { PROMO_REWARDS, promoCode, promoRewardLabel, type Promo } from "@stickypie/shared";
 import { imageSrc } from "@/lib/img";
 import { useToast } from "./toast";
 
@@ -52,13 +52,14 @@ export default function PromoEditor({ initial, shopUrl, claims = {} }: { initial
     <div className="rounded-2xl border border-line bg-ink2 p-5">
       <p className="font-medium">Partner promotions</p>
       <p className="mt-0.5 text-sm text-fog">
-        A link for a partner&apos;s winners. The partner app adds its poster to the link (&amp;img=poster address); the winner gets it as a
-        free 12×18 puzzle poster (9 cards of 4×6), shipping free, once per phone and email. Only posters on the partner&apos;s website are
-        free. The poster box is optional: it&apos;s used when a link has no poster. Free orders show the code FREE-&lt;LINK&gt;.
+        A link for a partner&apos;s winners. The partner app adds its poster to the link (&amp;img=poster address); the winner gets it free
+        as a 4″ poster sticker (the whole poster, no crop) or a 12×18 puzzle poster, shipping free, once per phone and email. Only posters on
+        the partner&apos;s website are free. The poster box is optional: it&apos;s used when a link has no poster. Free orders show the code
+        FREE-&lt;LINK&gt;.
       </p>
       <div className="mt-4 space-y-4">
         {promos.map((p, i) => {
-          const link = `${shopUrl}/photo-puzzle?promo=${p.slug}${p.hosts.length ? "&img=" : ""}`;
+          const link = `${shopUrl}/${p.reward === "sticker" ? "poster-sticker" : "photo-puzzle"}?promo=${p.slug}${p.hosts.length ? "&img=" : ""}`;
           return (
             <div key={i} className="flex gap-4 rounded-xl border border-line bg-panel p-3">
               <label className="relative grid aspect-[2/3] w-24 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-md border border-dashed border-line bg-ink">
@@ -97,6 +98,17 @@ export default function PromoEditor({ initial, shopUrl, claims = {} }: { initial
                   />
                 </div>
                 <HostsInput hosts={p.hosts} onChange={(hosts) => set(i, { hosts })} />
+                <select
+                  value={p.reward}
+                  onChange={(e) => set(i, { reward: e.target.value as Promo["reward"] })}
+                  className="h-9 w-full rounded-lg border border-line bg-ink px-2 text-sm outline-none focus:border-snow"
+                >
+                  {PROMO_REWARDS.map((r) => (
+                    <option key={r} value={r}>
+                      Free {promoRewardLabel(r)}
+                    </option>
+                  ))}
+                </select>
                 <div className="flex items-center gap-2 text-xs text-fog">
                   <span className="truncate">{p.slug ? `${link}${p.hosts.length ? "<poster address>" : ""}` : "Give it a link name"}</span>
                   {p.slug && (
@@ -137,7 +149,7 @@ export default function PromoEditor({ initial, shopUrl, claims = {} }: { initial
       <div className="mt-4 flex gap-2">
         <button
           type="button"
-          onClick={() => setPromos((all) => [...all, { slug: "", partner: "", hosts: [], image: "", active: true }])}
+          onClick={() => setPromos((all) => [...all, { slug: "", partner: "", hosts: [], image: "", reward: "sticker", active: true }])}
           className="flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-sm font-semibold hover:border-snow"
         >
           <Plus className="size-4" /> Add promotion

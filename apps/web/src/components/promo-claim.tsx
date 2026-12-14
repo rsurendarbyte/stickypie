@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { Gift, Loader2, Truck } from "lucide-react";
-import { INDIAN_STATES, PROMO_VALUE, customerSchema, formatINR } from "@stickypie/shared";
+import { INDIAN_STATES, PROMO_STICKER_INCHES, customerSchema, formatINR, promoRewardLabel, promoValue, type PromoReward } from "@stickypie/shared";
 import { SelectField, TextField } from "./field";
 import { PlayPuzzle } from "./photo-puzzle-maker";
 import PageLink from "./page-link";
 import { lookupPincode } from "@/lib/pincode";
 import { journey } from "@/lib/journey";
 
-type Promo = { slug: string; partner: string; image: string };
+type Promo = { slug: string; partner: string; image: string; reward: PromoReward };
 const EMPTY = { name: "", phone: "", email: "", address1: "", address2: "", city: "", state: "", pincode: "" };
 type Form = typeof EMPTY;
 
@@ -99,23 +99,29 @@ export default function PromoClaim({ slug, img }: { slug: string; img: string | 
     <span className="inline-flex items-center gap-1.5 rounded-full bg-mint/10 px-2.5 py-1 text-[11px] font-bold tracking-wide text-mint uppercase">
       Free · from {promo.partner}
     </span>
-    <h1 className="mt-2 font-display text-[26px] leading-[1.1] font-bold sm:text-[40px]">You won a free puzzle poster!</h1>
+    <h1 className="mt-2 font-display text-[26px] leading-[1.1] font-bold sm:text-[40px]">
+      You won a free {promo.reward === "sticker" ? "poster sticker" : "puzzle poster"}!
+    </h1>
     <p className="mt-1.5 max-w-2xl text-sm text-fog sm:text-base">Enter your address and we&apos;ll send it. Nothing to pay.</p>
     <div className="mt-4 grid gap-5 sm:mt-6 lg:grid-cols-[minmax(0,420px)_1fr] lg:gap-10">
       <div className="rounded-2xl border border-line bg-panel/40 p-3 sm:p-4">
         <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
           <Gift className="size-4 text-brand" /> Your free poster from {promo.partner}
         </p>
-        <PlayPuzzle src={promo.image} />
+        {promo.reward === "sticker" ? <StickerPreview src={promo.image} /> : <PlayPuzzle src={promo.image} />}
       </div>
 
       <form onSubmit={claim} noValidate>
         <div className="rounded-xl border-2 border-brand bg-brand/5 p-3">
-          <p className="font-display text-base font-bold">12×18 in puzzle poster</p>
-          <p className="text-[11px] text-fog">9 cards of 4×6 in · premium poster paper</p>
+          <p className="font-display text-base font-bold">{promoRewardLabel(promo.reward)}</p>
+          <p className="text-[11px] text-fog">
+            {promo.reward === "sticker"
+              ? `Your whole poster, about ${PROMO_STICKER_INCHES} in tall · die-cut vinyl`
+              : "9 cards of 4×6 in · premium poster paper"}
+          </p>
           <p className="mt-1 flex items-baseline gap-2">
             <span className="text-xl font-bold text-mint">FREE</span>
-            <span className="text-sm text-fog line-through">{formatINR(PROMO_VALUE)}</span>
+            <span className="text-sm text-fog line-through">{formatINR(promoValue(promo.reward))}</span>
           </p>
           <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-mint">
             <Truck className="size-3.5" /> Shipping free too. Nothing to pay.
@@ -160,5 +166,29 @@ export default function PromoClaim({ slug, img }: { slug: string; img: string | 
       </form>
     </div>
     </>
+  );
+}
+
+/** The poster as its sticker: the whole picture, its own shape, never cropped. */
+function StickerPreview({ src }: { src: string }) {
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const tall = size ? (PROMO_STICKER_INCHES * Math.min(size.w, size.h)) / Math.max(size.w, size.h) : null;
+  return (
+    <div className="flex flex-col items-center">
+      <div className="grid w-full place-items-center rounded-xl bg-[repeating-conic-gradient(#f1f2f5_0_25%,#fff_0_50%)] bg-[length:20px_20px] p-6">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt="Your poster sticker"
+          onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+          className="max-h-[52dvh] w-auto max-w-full rounded-lg object-contain shadow-[0_10px_24px_-10px_rgba(16,24,40,0.5)] ring-4 ring-white"
+        />
+      </div>
+      <p className="mt-2 text-center text-xs font-semibold text-fog">
+        {size && tall
+          ? `Printed as a sticker about ${(size.w < size.h ? tall : PROMO_STICKER_INCHES).toFixed(2).replace(/\.?0+$/, "")} × ${(size.w < size.h ? PROMO_STICKER_INCHES : tall).toFixed(2).replace(/\.?0+$/, "")} in, whole poster, no crop`
+          : "Your whole poster, no crop"}
+      </p>
+    </div>
   );
 }

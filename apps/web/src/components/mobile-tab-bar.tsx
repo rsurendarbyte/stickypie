@@ -22,6 +22,7 @@ function ownBottomBar(pathname: string) {
     pathname.startsWith("/name-stickers") ||
     pathname.startsWith("/avatar-stickers") ||
     pathname.startsWith("/photo-puzzle") ||
+    pathname.startsWith("/poster-sticker") ||
     cartUiHidden(pathname)
   );
 }
