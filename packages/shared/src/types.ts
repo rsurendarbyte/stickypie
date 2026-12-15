@@ -314,6 +314,8 @@ export interface DataDriver {
   discountCodeUsed(code: string, by: { email: string; phone: string }): Promise<boolean>;
   /** True when any paid (or later) order used this discount code, whoever placed it. */
   discountCodeTaken(code: string): Promise<boolean>;
+  /** Every order whose discount code is `code` or starts with `code:` (a promotion's free claims), newest first, at most 1000. */
+  listOrdersByCode(code: string): Promise<Order[]>;
   /** Guest orders placed with this (confirmed) email move onto the account. Returns how many. */
   claimGuestOrders(email: string, userId: string): Promise<number>;
   /** Shiprocket: remember the shipment / label on the order. */

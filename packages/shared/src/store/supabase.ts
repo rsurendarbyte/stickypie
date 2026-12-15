@@ -554,6 +554,18 @@ export function createSupabaseDriver(client: SupabaseClient, options: SupabaseDr
       return data?.length ?? 0;
     },
 
+    async listOrdersByCode(code) {
+      const like = code.replace(/[\\%_]/g, (c) => `\\${c}`);
+      const { data, error } = await client
+        .from("orders")
+        .select("*")
+        .or(`discount_code.eq.${code},discount_code.like.${like}:*`)
+        .order("created_at", { ascending: false })
+        .limit(1000);
+      if (error) throw friendly(error);
+      return (data ?? []).map(rowToOrder);
+    },
+
     async discountCodeTaken(code) {
       const { data, error } = await client
         .from("orders")
