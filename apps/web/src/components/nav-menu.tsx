@@ -7,7 +7,7 @@ import { ChevronDown, LayoutGrid } from "lucide-react";
 import type { Category, Product } from "@stickypie/shared";
 import { useLiveCatalog } from "@/lib/live-catalog";
 import { isListed, isPoster, isPosterPack } from "@/lib/poster";
-import { POSTER_SURFACES, stickersForSurface } from "@/lib/surfaces";
+import { stickersForSurface, type SurfaceRules } from "@/lib/surface-match";
 
 const PEEL_OFF_MS = 360;
 const EMPTY = { categories: [] as Category[], products: [] as Product[] };
@@ -23,8 +23,8 @@ const pic = (p: Product | undefined) => ({
 });
 
 /** Every poster page (car posters, 2027 calendars…), with how many it lists and a picture. */
-function posterItems(products: Product[], categories: Category[]): Item[] {
-  return POSTER_SURFACES.filter((s) => s.slug !== "wall-posters").flatMap((s) => {
+function posterItems(surfaces: SurfaceRules[], products: Product[], categories: Category[]): Item[] {
+  return surfaces.filter((s) => s.slug !== "wall-posters").flatMap((s) => {
     const list = stickersForSurface(s, products, categories).matched;
     if (!list.length) return [];
     // a single poster's picture reads better at this size than a whole wall
@@ -49,7 +49,20 @@ function stickerItems(products: Product[], categories: Category[]): Item[] {
  * poster page, Stickers every sticker category. The label still opens the
  * page; a mouse opens the menu on hover, a touch screen with the arrow.
  */
-export default function NavMenu({ kind, href, label, active }: { kind: "posters" | "stickers"; href: string; label: string; active: boolean }) {
+export default function NavMenu({
+  kind,
+  href,
+  label,
+  active,
+  posterSurfaces,
+}: {
+  kind: "posters" | "stickers";
+  href: string;
+  label: string;
+  active: boolean;
+  /** The poster pages, from the layout (surfaceRules). */
+  posterSurfaces: SurfaceRules[];
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
@@ -91,7 +104,7 @@ export default function NavMenu({ kind, href, label, active }: { kind: "posters"
 
   // worked out only while the menu shows, not on every page render
   const items = useMemo(
-    () => (shown || open ? (kind === "posters" ? posterItems(products, categories) : stickerItems(products, categories)) : []),
+    () => (shown || open ? (kind === "posters" ? posterItems(posterSurfaces, products, categories) : stickerItems(products, categories)) : []),
     [shown, open, kind, products, categories]
   );
 

@@ -4,7 +4,14 @@
 // edited in the admin — add the tag "laptop" to a sticker and it appears on
 // /laptop-stickers.
 import { POSTER_ADHESIVE, POSTER_PAPER, festivalLongDate, type Category, type Festival, type Product } from "@stickypie/shared";
-import { isListed, isPoster, isPosterPack, isSinglePoster } from "./poster";
+import { posterLabel, stickersForSurface, surfacePosters, surfaceStickers, type SurfaceRules } from "./surface-match";
+
+export { posterLabel, stickersForSurface, surfacePosters, surfaceStickers, type SurfaceRules };
+
+/** Just the rules and name, for the browser (header menus, tab bar). */
+export function surfaceRules(s: Surface): SurfaceRules {
+  return { slug: s.slug, name: s.name, tags: s.tags, categories: s.categories, when: s.when, posters: s.posters, puzzle: s.puzzle, stickers: s.stickers, alsoPosters: s.alsoPosters };
+}
 
 export type Surface = {
   slug: string;
@@ -730,12 +737,6 @@ export const POSTER_SURFACES: Surface[] = [
   },
 ];
 
-/** A poster page's name mid-sentence: "car posters", "Tamil cinema posters". */
-export function posterLabel(surface: Surface): string {
-  // festival names stay capitalised: "Christmas posters"
-  if (surface.when) return surface.name.replace(/ Posters$/, " posters");
-  return surface.name.toLowerCase().replace(/^tamil/, "Tamil").replace(/^ramayana/, "Ramayana");
-}
 
 export function surfaceBySlug(slug: string): Surface | undefined {
   return SURFACES.find((s) => s.slug === slug);
@@ -773,54 +774,6 @@ export function allLandings(festivals: Festival[], categories: Category[]): Surf
   ];
 }
 
-/**
- * Stickers for a surface: tagged or categorised for it first (newest first),
- * then — so a page is never thin — every other sticker, since vinyl works on
- * all of these surfaces.
- */
-export function stickersForSurface(
-  surface: Surface,
-  products: Product[],
-  categories: Category[]
-): { matched: Product[]; others: Product[] } {
-  const catIds = new Set(categories.filter((c) => surface.categories.includes(c.slug)).map((c) => c.id));
-  const tags = new Set(surface.tags);
-  const fits = (p: Product) =>
-    p.tags.some((t) => tags.has(t.toLowerCase())) || (p.categoryIds ?? []).some((id) => catIds.has(id));
-  if (surface.puzzle) return { matched: products.filter(isSinglePoster), others: [] };
-  if (surface.posters) return { matched: postersForSurface(products, fits), others: [] };
-  // Sticker pages (car, bike, laptop, festivals…) list stickers only: mini
-  // posters are paper and share tags like "car", but don't go on a car.
-  const stickers = products.filter((p) => !isPoster(p));
-  const matched = stickers.filter(fits);
-  // a subject page (Ramayana stickers) lists only its own stickers
-  const others = surface.alsoPosters ? [] : stickers.filter((p) => !fits(p));
-  return { matched, others };
-}
 
-/** A poster page's own stickers (Surface.stickers): stickers with one of its tags or categories. */
-export function surfaceStickers(surface: Surface, products: Product[], categories: Category[]): Product[] {
-  if (!surface.stickers) return [];
-  const catIds = new Set(categories.filter((c) => surface.categories.includes(c.slug)).map((c) => c.id));
-  const tags = new Set(surface.tags);
-  return products.filter(
-    (p) => !isPoster(p) && (p.tags.some((t) => tags.has(t.toLowerCase())) || (p.categoryIds ?? []).some((id) => catIds.has(id)))
-  );
-}
 
-/** A sticker page's matching posters and wall sets (Surface.alsoPosters), wall sets first. */
-export function surfacePosters(surface: Surface, products: Product[], categories: Category[]): Product[] {
-  if (!surface.alsoPosters) return [];
-  return stickersForSurface({ ...surface, posters: true }, products, categories).matched;
-}
 
-/** Wall sets first, then single posters. A set counts when at least half its posters fit (Legends walls have no subject of their own). */
-function postersForSurface(products: Product[], fits: (p: Product) => boolean): Product[] {
-  const byId = new Map(products.map((p) => [p.id, p]));
-  const inSet = (set: Product) => {
-    const posters = set.packItems.flatMap((id) => byId.get(id) ?? []);
-    return posters.filter(fits).length * 2 >= posters.length && posters.length > 0;
-  };
-  const listed = products.filter((p) => isPoster(p) && isListed(p) && (fits(p) || (isPosterPack(p) && inSet(p))));
-  return [...listed.filter(isPosterPack), ...listed.filter((p) => !isPosterPack(p))];
-}

@@ -7,12 +7,15 @@ import { Bell, Search, ShoppingBag, UserRound } from "lucide-react";
 import { openHelp, useContactThreads } from "@/lib/contact-live";
 import { useShopper } from "@/lib/shopper-auth";
 import { useCart } from "./cart-context";
-import SearchSpotlight from "./search-spotlight";
+import dynamic from "next/dynamic";
 import CustomMenu from "./custom-menu";
 import NavMenu from "./nav-menu";
 import BackButton from "./back-button";
 import { useFeatures } from "@/lib/live-catalog";
-import { POSTER_SURFACES } from "@/lib/surfaces";
+import type { SurfaceRules } from "@/lib/surface-match";
+
+// its own small file, loaded after the page is up (closed until the shopper searches)
+const SearchSpotlight = dynamic(() => import("./search-spotlight"), { ssr: false });
 
 // Pages with a Back button in the header, and where it goes on a direct visit.
 const BACK_PAGES: Record<string, string> = {
@@ -29,7 +32,9 @@ const BACK_PAGES: Record<string, string> = {
 const LOGO_PEEL_MS = 3150;
 const LOGO_REST_MS = 3850;
 
-export default function Nav() {
+/** posterSurfaces: the poster pages' rules and names, worked out by the layout on the
+ *  server, so their long page text (surfaces.ts) stays out of the browser. */
+export default function Nav({ posterSurfaces }: { posterSurfaces: SurfaceRules[] }) {
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const { count, openCart } = useCart();
@@ -90,7 +95,7 @@ export default function Nav() {
   }, []);
 
   const features = useFeatures();
-  const postersActive = pathname.startsWith("/stickers/poster-packs") || POSTER_SURFACES.some((s) => pathname === `/${s.slug}`);
+  const postersActive = pathname.startsWith("/stickers/poster-packs") || posterSurfaces.some((s) => pathname === `/${s.slug}`);
   const navLink = (href: string, label: string, hideOnMobile = false) => {
     const walls = pathname.startsWith("/stickers/poster-packs");
     const active = href === "/" ? pathname === "/" : href === "/stickers" ? pathname.startsWith(href) && !walls : pathname.startsWith(href);
@@ -157,8 +162,8 @@ export default function Nav() {
           <nav className="hidden items-center gap-1 sm:flex">
             {navLink("/", "Home", true)}
             {/* each with a drop-down of its categories */}
-            <NavMenu kind="posters" href="/stickers/poster-packs" label="Wall posters" active={postersActive} />
-            <NavMenu kind="stickers" href="/stickers" label="Stickers" active={pathname.startsWith("/stickers") && !postersActive} />
+            <NavMenu kind="posters" href="/stickers/poster-packs" label="Wall posters" active={postersActive} posterSurfaces={posterSurfaces} />
+            <NavMenu kind="stickers" href="/stickers" label="Stickers" active={pathname.startsWith("/stickers") && !postersActive} posterSurfaces={posterSurfaces} />
             {/* your design, QR code and name & text in one drop-down */}
             {features.customStickers && <CustomMenu />}
           </nav>
