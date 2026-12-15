@@ -151,8 +151,10 @@ export default function HomeClient({
 
   // Placeholders until the live (on-sale only) list arrives — never stale cards.
   if (!loaded) {
+    // Same wrapper as the loaded page below, so the hero is not thrown away and
+    // drawn again (fan fading in a second time = a late LCP) when the list arrives.
     return (
-      <>
+      <HotContext.Provider value={hot}>
         {heroBanner}
         <div aria-busy="true" aria-label="Loading stickers" className="mt-2 space-y-1 pb-24 sm:space-y-8">
           {["Top Picks This Week", "New Drops"].map((title) => (
@@ -163,7 +165,7 @@ export default function HomeClient({
             </Row>
           ))}
         </div>
-      </>
+      </HotContext.Provider>
     );
   }
 

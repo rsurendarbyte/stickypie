@@ -83,7 +83,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ categ
           // The page's own HTML: the grid is drawn in the browser, so the heading search engines read is here.
           <>
             <h1 className="font-display text-2xl font-bold sm:text-4xl">{heading}</h1>
-            <div className="grid min-h-[40vh] place-items-center">
+            {/* a screen tall: the words below start off screen, so they don't jump when the grid arrives */}
+            <div className="grid min-h-[100svh] place-items-center">
               <StickerLoader size={56} />
             </div>
           </>

@@ -314,6 +314,9 @@ export default function Hero({
             );
           })}
 
+          {/* the row is always there (empty and invisible with one slide): the dots arrive with
+              the catalogue, and a row appearing then would push the page down (layout shift) */}
+          {slides.length <= 1 && <div aria-hidden className="col-start-1 row-start-2 mt-4 h-2 sm:row-start-3 sm:mt-5 md:hidden" />}
           {slides.length > 1 && (
             <div className="col-start-1 row-start-2 mt-4 flex items-center justify-center gap-2 sm:row-start-3 sm:mt-5 sm:justify-start md:hidden">
               {slides.map((s, i) => (
@@ -758,7 +761,7 @@ function BrandSlideArt({ stickers }: { stickers: Product[] }) {
                     href={`/sticker/${p.slug}`}
                     tabIndex={-1}
                     aria-label={p.name}
-                    className={`wall-tile grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center transition-transform duration-200 hover:scale-[1.06] ${
+                    className={`wall-tile grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center transition-transform duration-200 hover:scale-[1.06] ${
                       poster
                         ? "aspect-[4/5]"
                         : "aspect-square rounded-2xl bg-white/85 p-[11%] shadow-[0_10px_24px_-14px_rgba(16,24,40,0.35)] ring-1 ring-black/5 hover:ring-brand/40"
@@ -1101,7 +1104,9 @@ function AvatarFan({ shop, snapshot, categories, turn }: { shop: Product[]; snap
                   style={placed && poster.tinyUrl ? { backgroundImage: `url(${poster.tinyUrl})` } : undefined}
                   className="hero-fan-blur"
                 />
-                <FanImage key={placed ? poster.id : "first"} src={placed ? src : undefined} srcSet={placed ? srcSet : undefined} />
+                {/* the first fan keeps its img when React takes over from the page's script
+                    (same picture): a new one would fade in again and count as a late LCP */}
+                <FanImage key={turn === 0 ? "first" : poster.id} src={placed ? src : undefined} srcSet={placed ? srcSet : undefined} />
                 {/* the middle poster splits into its 9 puzzle cards and solves itself now and then */}
                 {placed && i === 1 && <PuzzleLoop priority src={src} />}
               </Link>
@@ -1161,7 +1166,7 @@ function AvatarBookWall({ styles, shop }: { styles: AvatarStyle[]; shop: Product
                   frame, along with the moving column above it */}
               <div className="flex flex-col gap-3 sm:gap-4">
                 {[...col, ...col].map((tile, k) => (
-                  <div key={k} className="aspect-[4/5] transition-transform duration-200 hover:scale-[1.06]">
+                  <div key={k} className="aspect-[4/5] min-h-0 transition-transform duration-200 hover:scale-[1.06]">
                     {tile.style ? <StyleCard style={tile.style} /> : <PosterCard poster={tile.poster!} />}
                   </div>
                 ))}

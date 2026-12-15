@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Puzzle } from "lucide-react";
 import { couponDiscount, formatINR } from "@stickypie/shared";
-import { useFeatures, usePuzzlePercent } from "@/lib/live-catalog";
+import { useFeatures, useFeaturesPending, usePuzzlePercent } from "@/lib/live-catalog";
 import { useLite, useSlowNetwork } from "@/lib/lite";
 import { usePuzzlePrize } from "@/lib/puzzle-prize";
 import { SOLVED, isSolved, mixFrom, swapped, type Slots } from "@/lib/puzzle-round";
@@ -431,7 +431,11 @@ export function PuzzleTicket({
   const prize = usePuzzlePrize();
   const pct = usePuzzlePercent();
   const features = useFeatures();
+  const pending = useFeaturesPending();
   const left = useCountdown(prize);
+  // its room is held while the switches load (on by default): the buy bar under the
+  // poster would otherwise grow and push the picture up (layout shift)
+  if (pending) return <span aria-hidden className="mb-2 block h-10" />;
   if (!features.posterPuzzle) return null;
   const off = price !== undefined ? price - couponDiscount(price, pct) : null;
   return (
@@ -514,7 +518,11 @@ export function PuzzleStrip({ src, onPlay }: { src: string; onPlay: () => void }
   const prize = usePuzzlePrize();
   const pct = usePuzzlePercent();
   const features = useFeatures();
+  const pending = useFeaturesPending();
   const left = useCountdown(prize);
+  // its room is held while the switches load (on by default): the buy bar under the
+  // poster would otherwise grow and push the picture up (layout shift)
+  if (pending) return <span aria-hidden className="mb-2 block h-10" />;
   if (!features.posterPuzzle) return null;
   return (
     <button
