@@ -455,6 +455,13 @@ export function createLocalDriver(filePath: string): DataDriver {
       return 0;
     },
 
+    async listOrdersByCode(code) {
+      return load().orders
+        .filter((o) => o.discountCode === code || (o.discountCode ?? "").startsWith(`${code}:`))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 1000);
+    },
+
     async discountCodeTaken(code) {
       return load().orders.some((o) => o.discountCode === code && ["paid", "packed", "shipped", "delivered"].includes(o.status));
     },
