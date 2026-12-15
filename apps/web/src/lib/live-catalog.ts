@@ -41,6 +41,7 @@ import {
   rowToSettings,
 } from "@stickypie/shared";
 import { idbGet, idbSet } from "./idb";
+import { EARLY_META_KEY } from "./catalog-early";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -50,11 +51,28 @@ export const liveCatalogEnabled = Boolean(SUPABASE_URL && ANON_KEY);
 /** Bump when the cached shape changes so old caches are ignored. */
 const CACHE_KEY = "catalog:v2";
 const MEMORY_TTL_MS = 60_000;
-const META_KEY = "store-settings:v1";
+const META_KEY = EARLY_META_KEY;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+declare global {
+  interface Window {
+    /** First-visit requests started by the page's <head> (catalog-early.ts). */
+    __catalogEarly?: Record<string, Promise<any[]> | undefined>;
+  }
+}
+
 async function rest(path: string): Promise<any[]> {
+  // started early by the page itself: used once, then asked for normally
+  const early = typeof window !== "undefined" ? window.__catalogEarly?.[path] : undefined;
+  if (early) {
+    window.__catalogEarly![path] = undefined;
+    try {
+      return await early;
+    } catch {
+      // fall through and ask again
+    }
+  }
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: { apikey: ANON_KEY!, Authorization: `Bearer ${ANON_KEY}` },
     cache: "no-store",
@@ -306,6 +324,13 @@ export function useFeatures(): FeatureFlags {
   if (!liveCatalogEnabled) return DEFAULT_FEATURES;
   if (bundle) return bundle.features;
   return failed ? DEFAULT_FEATURES : FEATURES_PENDING;
+}
+
+/** The admin's switches haven't arrived yet (everything optional is off meanwhile):
+ *  a bar that may get a row once they arrive can hold the room for it, so nothing jumps. */
+export function useFeaturesPending(): boolean {
+  const { bundle, failed } = useBundle();
+  return liveCatalogEnabled && !bundle && !failed;
 }
 
 /** The poster puzzle prize's percent off, set in admin → Features. */

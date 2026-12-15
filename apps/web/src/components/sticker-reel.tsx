@@ -236,9 +236,9 @@ function Reel({
           <section key={p.id} data-index={i} className="reel-item" aria-label={p.name}>
             {Math.abs(i - active) <= NEAR &&
               (isPuzzleEntry(p) ? (
-                <ReelItem product={puzzleProduct(p)} puzzleCard onPageView={() => onClassic(p.slug)} />
+                <ReelItem product={puzzleProduct(p)} puzzleCard first={p.id === initial.id} onPageView={() => onClassic(p.slug)} />
               ) : (
-                <ReelItem product={p} onPageView={() => onClassic(p.slug)} />
+                <ReelItem product={p} first={p.id === initial.id} onPageView={() => onClassic(p.slug)} />
               ))}
           </section>
         ))}
@@ -311,9 +311,12 @@ function ReelItem({
   product,
   onPageView,
   puzzleCard = false,
+  first = false,
 }: {
   product: Product;
   onPageView: () => void;
+  /** The sticker the page opened on: its picture is the page's main (LCP) picture. */
+  first?: boolean;
   /** A puzzle poster dropped into the swipe view: always sold as the puzzle. */
   puzzleCard?: boolean;
 }) {
@@ -339,6 +342,8 @@ function ReelItem({
   const [trueSize, setTrueSize] = useState(false);
   const [zoom, setZoom] = useState(false);
   const puzzle = isSinglePoster(product) && !out;
+  // width / height of the art, when known and sane
+  const artRatio = product.aspectRatio && product.aspectRatio > 0.2 && product.aspectRatio < 5 ? product.aspectRatio : null;
   // A locked wall (a calendar…) sells exactly as made: no swapping, removing, adding or arranging.
   const editable = checked && !isLockedWall(product);
   const [artEl, setArtEl] = useState<HTMLImageElement | null>(null);
@@ -474,14 +479,19 @@ function ReelItem({
           </div>
         ) : (
         // floats as one with the puzzle laid over it, so the tiles stay on the picture
-        <div className={`relative isolate grid size-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center ${pack ? "" : "animate-float"}`}>
+        <div className={`relative isolate grid size-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center [container-type:size] ${pack ? "" : "animate-float"}`}>
           <img
             ref={setArtEl}
             // a set's wall stands straight and big, at the sharper size: the posters must read
             src={pack ? (product.displayUrl ?? product.imageUrl) : (product.thumbUrl ?? product.imageUrl)}
             alt={product.name}
             draggable={false}
-            className={`max-h-full max-w-full object-contain ${pack ? "rounded-xl shadow-[0_18px_40px_-18px_rgba(16,24,40,0.5)]" : poster ? "poster-print" : "sticker-cut"} ${puzzle && finish === "puzzle" ? "puzzle-cut-mask" : ""} ${out ? "opacity-50 saturate-50" : ""}`}
+            // the opened sticker's picture comes first; the ones either side wait
+            fetchPriority={first ? "high" : "low"}
+            // its box is the picture's own shape from the start (fitted like object-contain),
+            // so it doesn't grow from nothing as the file arrives (layout shift)
+            style={artRatio ? { width: `min(100cqw, ${100 * artRatio}cqh)`, aspectRatio: artRatio } : undefined}
+            className={`max-h-full max-w-full ${artRatio && poster && !pack ? "object-cover" : "object-contain"} ${pack ? "rounded-xl shadow-[0_18px_40px_-18px_rgba(16,24,40,0.5)]" : poster ? "poster-print" : "sticker-cut"} ${puzzle && finish === "puzzle" ? "puzzle-cut-mask" : ""} ${out ? "opacity-50 saturate-50" : ""}`}
           />
           {puzzle && finish === "puzzle" && <PuzzleSplit src={product.thumbUrl ?? product.imageUrl} img={artEl} />}
           {/* only as a puzzle poster: a plain mini poster stays still */}
