@@ -9,7 +9,7 @@
 import { useCallback } from "react";
 import type { Product } from "@stickypie/shared";
 import { useFeatures } from "./live-catalog";
-import { usePosterCatalog } from "@/components/wall-size-map";
+import { usePosterCatalog } from "@/lib/poster-catalog";
 import { isPosterPack, isSinglePoster } from "./poster";
 import { visitSeed } from "./skin-seed";
 

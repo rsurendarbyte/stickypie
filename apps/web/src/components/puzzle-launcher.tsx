@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { PUZZLE_POSTER_PRICES, priceForSize, productSizes, withFinish } from "@stickypie/shared";
 import { closePuzzle, usePuzzleLaunch, type PuzzleLaunch } from "@/lib/puzzle-launch";
 import { posterTitle } from "./product-card";
-import { usePosterCatalog } from "./wall-size-map";
+import { usePosterCatalog } from "@/lib/poster-catalog";
 import { useCart } from "./cart-context";
 import { toCartProduct } from "./size-picker";
 

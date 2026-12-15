@@ -19,7 +19,10 @@ import { useSkinSeed } from "@/lib/skin-seed";
 import { lineKey, useCart } from "./cart-context";
 import CartStepper from "./cart-stepper";
 import SizePicker, { toCartProduct, useLineFinish, useSizeChoice } from "./size-picker";
-import TrueSizePreview from "./true-size-preview";
+import dynamic from "next/dynamic";
+
+// loads when a shopper opens Actual size, not with every list of cards
+const TrueSizePreview = dynamic(() => import("./true-size-preview"), { ssr: false });
 
 // E-commerce product card: die-cut art on its own sticker sheet or cutting
 // mat, prominent price with the discount called out, and an always-visible

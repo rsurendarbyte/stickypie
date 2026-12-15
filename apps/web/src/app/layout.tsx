@@ -4,15 +4,14 @@ import { Fredoka, Inter } from "next/font/google";
 import "./globals.css";
 import { shopThemeCss } from "@stickypie/shared";
 import ThemeTryout from "@/components/theme-tryout";
-import CursorTrail from "@/components/cursor-trail";
 import { CartProvider } from "@/components/cart-context";
 import { ConfirmProvider } from "@/components/confirm-dialog";
 import MildBackground from "@/components/mild-background";
 import Nav from "@/components/nav";
+import { POSTER_SURFACES, SURFACES, surfaceRules } from "@/lib/surfaces";
 import HelpBubble from "@/components/help-bubble";
 import Footer from "@/components/footer";
 import MobileTabBar from "@/components/mobile-tab-bar";
-import CartDrawer from "@/components/cart-drawer";
 import CartShell from "@/components/cart-shell";
 import SiteChrome from "@/components/site-chrome";
 import NavTracker from "@/components/nav-tracker";
@@ -26,8 +25,7 @@ import { CATALOG_EARLY_SCRIPT } from "@/lib/catalog-early";
 import { stickerCursorCss } from "@/lib/sticker-cursor";
 import PerfProbe from "@/components/perf-probe";
 import PuzzleLauncher from "@/components/puzzle-launcher";
-import ShareSheet from "@/components/share-sheet";
-import InstallApp from "@/components/install-app";
+import { CartDrawer, CursorTrail, InstallApp, ShareSheet } from "@/components/lazy-chrome";
 import { LITE_SCRIPT } from "@/lib/lite-script";
 import { VIEW_SCRIPT } from "@/lib/view-script";
 import { STALE_BUILD_SCRIPT } from "@/lib/stale-build-script";
@@ -131,7 +129,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <InstallApp />
           <SiteChrome>
             <MildBackground />
-            <Nav />
+            <Nav posterSurfaces={POSTER_SURFACES.map(surfaceRules)} />
             <CursorTrail />
           </SiteChrome>
           <CartShell>
@@ -140,7 +138,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Footer demoMode={!supabaseConfigured()} />
               {/* keeps the footer clear of the phone tab bar */}
               <div aria-hidden className="h-[var(--tabbar,0px)]" />
-              <MobileTabBar />
+              <MobileTabBar surfaceLinks={SURFACES.map((s) => ({ label: s.name, href: `/${s.slug}` }))} />
             </SiteChrome>
           </CartShell>
           <SiteChrome>

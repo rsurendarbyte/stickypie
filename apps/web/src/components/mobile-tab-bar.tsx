@@ -7,7 +7,6 @@ import { ChevronRight, Frame, Home, LayoutGrid, Menu, Search, Sparkles, UserRoun
 import { DEFAULT_FEATURES, formatINR } from "@stickypie/shared";
 import { useFeatures, useStoreSettings } from "@/lib/live-catalog";
 import { useShopper } from "@/lib/shopper-auth";
-import { SURFACES } from "@/lib/surfaces";
 import { CUSTOM_PATHS, useCustomOptions } from "./custom-menu";
 import PriceWait from "./price-wait";
 import { cartUiHidden } from "./cart-strip";
@@ -27,10 +26,9 @@ function ownBottomBar(pathname: string) {
   );
 }
 
-const MORE_LINKS = [
+const MORE_START = [
   { label: "Wall posters", href: "/stickers/poster-packs" },
   { label: "New drops", href: "/stickers?sort=new" },
-  ...SURFACES.map((s) => ({ label: s.name, href: `/${s.slug}` })),
 ];
 const HELP_LINKS = [
   { label: "Contact us", href: "/contact" },
@@ -47,7 +45,10 @@ const HELP_LINKS = [
  * label that smooths down when you land on it; the sheets are label pop-ups
  * that smooth down to open and peel off to close.
  */
-export default function MobileTabBar() {
+/** surfaceLinks: the "where it goes" pages (car stickers…), from the layout, so their
+ *  long page text (surfaces.ts) stays out of the browser. */
+export default function MobileTabBar({ surfaceLinks }: { surfaceLinks: { label: string; href: string }[] }) {
+  const moreLinks = [...MORE_START, ...surfaceLinks];
   const pathname = usePathname();
   const features = useFeatures();
   const shopper = useShopper();
@@ -168,7 +169,7 @@ export default function MobileTabBar() {
         </button>
         <p className="mt-4 mb-2 text-[11px] font-bold tracking-wider text-fog uppercase">Shop</p>
         <div className="flex flex-wrap gap-1.5">
-          {MORE_LINKS.map((l) => (
+          {moreLinks.map((l) => (
             <Link key={l.href} href={l.href} className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold active:scale-95">
               {l.label}
             </Link>

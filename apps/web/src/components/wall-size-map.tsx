@@ -5,26 +5,23 @@ import { createPortal } from "react-dom";
 import { ImagePlus, Search, Upload, X } from "lucide-react";
 import type { Product } from "@stickypie/shared";
 import { CUSTOM_STICKER_TYPES, isOwnPoster, packPosterSizes } from "@stickypie/shared";
-import { useLiveCatalog } from "@/lib/live-catalog";
+import { usePosterCatalog } from "@/lib/poster-catalog";
 import { addOwnPoster, ownPoster, type PosterFit } from "@/lib/own-posters";
-import { isMiniPoster, isPosterPack, isSinglePoster, wallPosterSizes, wallSpots } from "@/lib/poster";
-import { posterImage, rememberPosters } from "@/lib/poster-images";
+import { isMiniPoster, isPosterPack, wallPosterSizes, wallSpots } from "@/lib/poster";
+import { posterImage } from "@/lib/poster-images";
 import { pickPoster, useWallLine } from "@/lib/wall-picks";
 import LabelModal from "./label-modal";
-import OwnPosterFit from "./own-poster-fit";
+import dynamic from "next/dynamic";
+
+// loads when a shopper fits their own picture
+const OwnPosterFit = dynamic(() => import("./own-poster-fit"), { ssr: false });
 
 /** The two faces of a wall set's picture. */
 export type WallView = "wall" | "map";
 
-const NO_CATALOG = { categories: [], products: [] };
 const noSubscribe = () => () => {};
 
-/** Every poster on sale on its own, for choosing replacements (never wall-set-only ones). */
-export function usePosterCatalog() {
-  const { products } = useLiveCatalog(NO_CATALOG);
-  rememberPosters(products);
-  return useMemo(() => products.filter((p) => isSinglePoster(p) && p.stock !== 0), [products]);
-}
+export { usePosterCatalog };
 
 /** A dimension line with its length in the middle, like on a drawing. */
 function Measure({ label, vertical = false }: { label: string; vertical?: boolean }) {

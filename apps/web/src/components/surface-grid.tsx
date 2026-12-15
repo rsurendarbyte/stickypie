@@ -9,7 +9,8 @@ import { isPosterPack } from "@/lib/poster";
 import { rememberPosters } from "@/lib/poster-images";
 import { useWindowScrollMemory } from "@/lib/scroll-memory";
 import { useDaySeed } from "@/lib/skin-seed";
-import { posterLabel, stickersForSurface, surfacePosters, surfaceStickers, type Surface } from "@/lib/surfaces";
+import { posterLabel, stickersForSurface, surfacePosters, surfaceStickers } from "@/lib/surface-match";
+import type { Surface } from "@/lib/surfaces";
 import { wallEffect } from "@/lib/wall-effects";
 import type { Product } from "@stickypie/shared";
 
