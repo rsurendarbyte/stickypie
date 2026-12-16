@@ -84,7 +84,14 @@ export async function POST(req: Request) {
 
   // the crew from the link, else from the partner's poster address (older links carry no crew=)
   const crewParam = parsed.data.crew || crewFromPoster(promo.slug, parsed.data.img);
-  const crew = promo.reward === "sticker" ? await crewPhone(promo.slug, crewParam, customer.phone) : "unknown";
+  const { name, email, address1, address2, city, state, pincode } = customer;
+  const crew =
+    promo.reward === "sticker"
+      ? await crewPhone(promo.slug, crewParam, customer.phone, {
+          customer: { name, email, address1, address2: address2 ?? null, city, state, pincode },
+          poster: poster === "uploaded" ? undefined : poster,
+        })
+      : "unknown";
   // A crew the partner knows: one free sticker per crew, whoever on it claims (its own code).
   // A partner that does not check crews, or one that cannot be asked right now: one per phone and email.
   const crewId = (crew === "match" || crew === "no_phone") && crewParam ? crewParam : null;

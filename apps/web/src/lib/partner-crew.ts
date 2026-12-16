@@ -2,6 +2,8 @@
 // free poster sticker belongs to the crew in the link (&crew=<their crew id>).
 // OffroadHunters: its partner API (partner-crew-check), called server-to-server
 // with the partner key it gave us; it answers one word, never a phone or a name.
+// We send the claim form's name, email and address and the poster link along: the
+// partner keeps them on its log of checks so it can order a refused claim by hand.
 //   match     the number is the driver's, a co-driver's or the booking person's: free
 //   no_match  the crew has numbers there and this isn't one: not free (₹150 + shipping)
 //   no_phone  the crew has no number there (walk-ins): free once per crew
@@ -29,7 +31,13 @@ export function crewFromPoster(slug: string, img: string | undefined): string | 
   return m?.[1].toLowerCase();
 }
 
-export async function crewPhone(slug: string, crew: string | undefined, phone: string): Promise<CrewPhone> {
+/** What the shopper typed on the claim form, sent along so the partner's admin can check a refused claim and order it by hand. */
+export type ClaimDetails = {
+  customer: { name: string; email: string; address1: string; address2: string | null; city: string; state: string; pincode: string };
+  poster?: string;
+};
+
+export async function crewPhone(slug: string, crew: string | undefined, phone: string, details?: ClaimDetails): Promise<CrewPhone> {
   const partner = PARTNERS[slug];
   if (!partner) return "unknown";
   if (!crew || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(crew)) return "no_crew";
@@ -41,7 +49,7 @@ export async function crewPhone(slug: string, crew: string | undefined, phone: s
     const res = await fetch(partner.url, {
       method: "POST",
       headers: { "x-partner-key": partner.key, "content-type": "application/json" },
-      body: JSON.stringify({ crew, phone }),
+      body: JSON.stringify({ crew, phone, ...(details ? { customer: details.customer, poster: details.poster } : {}) }),
       signal: AbortSignal.timeout(8000),
       cache: "no-store",
     });
