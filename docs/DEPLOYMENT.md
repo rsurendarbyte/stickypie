@@ -165,6 +165,40 @@ npm run deploy:prod
 enabled before it builds. To try a build locally in the Workers runtime first:
 `npm run preview:cf --workspace stickypie-web`.
 
+### Deploying from GitHub (no login on the Mac)
+
+`.github/workflows/deploy-storefront.yml` runs the same `scripts/deploy.mjs`
+on GitHub's machines (free: the repo is public):
+
+| Push to | Deploys | GitHub environment |
+| --- | --- | --- |
+| `dev` | dev.stickypie.in | `dev` |
+| `main` | stickypie.in | `production` |
+
+Only pushes that touch the storefront, migrations or the lockfile deploy. A
+failed upload (R2 page cache or Worker) is retried with the same build up to 4
+times over ~15 min. If Cloudflare is down longer, wait, then **Actions → Deploy
+storefront → Run workflow** on the branch (or **Re-run failed jobs**); lower
+*cache_chunk* there if R2 writes keep timing out. The previous deploys' JS/CSS
+(`.static-history`) is carried between runs in the Actions cache.
+
+`.github/workflows/deploy-other.yml` deploys `www`, `print` or `admin` by hand
+(Run workflow, from `main`); nothing there runs on push.
+
+One-time setup — **Settings → Environments**, create `dev` and `production`
+(give `production` the deployment-branch rule `main`), and in each add these
+environment secrets (names only; values are never in the repo):
+
+| Secret | dev | production |
+| --- | --- | --- |
+| `WEB_ENV_FILE` | whole `apps/web/.env.local` | whole `apps/web/.env.prod` |
+| `SUPABASE_ACCESS_TOKEN` | token of the account owning the dev project | token of the account owning the prod project |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare → My Profile → API Tokens → template "Edit Cloudflare Workers", account = StickyPie's, zone = stickypie.in | same token |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → Workers → right sidebar | same |
+| `ADMIN_ENV_FILE`, `ADMIN_ENV_LOCAL_FILE` | — | whole `apps/admin/.env.production.local` / `.env.local` (only for the admin deploy) |
+
+A file can go in without pasting it: `gh secret set WEB_ENV_FILE --env production < apps/web/.env.prod`.
+
 ## 4 · Domains
 
 `stickypie.in` is already on Cloudflare. The custom domains in `wrangler.jsonc`
