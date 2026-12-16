@@ -208,7 +208,18 @@ const preview = flags.includes("--preview");
 // overloads R2's upload worker on busy evenings and the deploy fails after 15
 // retries on one page. CACHE_CHUNK=<n> changes it.
 const cacheChunk = ["--cacheChunkSize", String(Number(process.env.CACHE_CHUNK) || 10)];
-status = run("npx", ["opennextjs-cloudflare", preview ? "preview" : "deploy", ...envArgs, ...(preview ? [] : cacheChunk)]);
+// DEPLOY_ATTEMPTS=<n> retries a failed upload (R2 page cache or the Worker
+// itself) with the same build, waiting 1, 2, 4… minutes in between: when
+// Cloudflare is degraded the writes time out, and rebuilding wouldn't help.
+// The GitHub deploy workflow sets it; a local deploy tries once.
+const attempts = preview ? 1 : Math.max(1, Number(process.env.DEPLOY_ATTEMPTS) || 1);
+for (let attempt = 1; ; attempt++) {
+  status = run("npx", ["opennextjs-cloudflare", preview ? "preview" : "deploy", ...envArgs, ...(preview ? [] : cacheChunk)]);
+  if (status === 0 || attempt >= attempts) break;
+  const waitMin = 2 ** (attempt - 1);
+  console.warn(`\n⚠ deploy attempt ${attempt}/${attempts} failed — trying again in ${waitMin} min with the same build\n`);
+  await new Promise((resolve) => setTimeout(resolve, waitMin * 60_000));
+}
 if (status !== 0 || preview) process.exit(status);
 
 // IndexNow: tell Bing (whose index ChatGPT search and Copilot use) and the other

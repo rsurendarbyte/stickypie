@@ -1,0 +1,115 @@
+# Storefront deploys from GitHub — no `wrangler login` or .env files on a Mac.
+#
+#   push to dev   → dev.stickypie.in   (GitHub environment "dev")
+#   push to main  → stickypie.in       (GitHub environment "production")
+#   Actions tab → "Deploy storefront" → Run workflow: deploy the chosen branch
+#   again (e.g. after a Cloudflare outage), optionally with a smaller R2 batch.
+#
+# Same steps as `npm run deploy:dev` / `deploy:prod` (apps/web/scripts/deploy.mjs):
+# pending Supabase migrations → OpenNext build → static pages → R2 page cache +
+# Worker upload (retried with the same build) → IndexNow → Worker secret check.
+#
+# Secrets, per GitHub environment (Settings → Environments → dev / production):
+#   WEB_ENV_FILE           the whole apps/web/.env.local (dev) or apps/web/.env.prod (production)
+#   SUPABASE_ACCESS_TOKEN  Supabase account token that owns that environment's project
+#   CLOUDFLARE_API_TOKEN   "Edit Cloudflare Workers" token for the stickypie.in account
+#   CLOUDFLARE_ACCOUNT_ID
+# See docs/DEPLOYMENT.md § "Deploying from GitHub".
+name: Deploy storefront
+
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - "supabase/migrations/**"
+      - "scripts/db-apply.mjs"
+      - "scripts/lib/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/deploy-storefront.yml"
+  workflow_dispatch:
+    inputs:
+      cache_chunk:
+        description: "Pages uploaded to the R2 page cache at once (lower it when R2 writes time out)"
+        default: "10"
+      attempts:
+        description: "Upload attempts with the same build (waits 1, 2, 4… min between)"
+        default: "4"
+      skip_migrations:
+        description: "Skip database migrations (only if you applied them another way)"
+        type: boolean
+        default: false
+
+# One deploy per site at a time; a newer push waits instead of cutting one off halfway.
+concurrency:
+  group: storefront-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref_name == 'dev' || github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: ${{ github.ref_name == 'main' && 'production' || 'dev' }}
+      url: ${{ github.ref_name == 'main' && 'https://stickypie.in' || 'https://dev.stickypie.in' }}
+    env:
+      TARGET: ${{ github.ref_name == 'main' && 'production' || 'dev' }}
+      ENV_FILE: ${{ github.ref_name == 'main' && '.env.prod' || '.env.local' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Earlier deploys' JS/CSS, kept so tabs open from before a deploy still load
+      # (scripts/copy-static-pages.mjs). On a Mac this lives in apps/web/.static-history.
+      - name: Restore earlier deploys' JS/CSS
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/web/.static-history
+          key: static-history-${{ env.TARGET }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: static-history-${{ env.TARGET }}-
+
+      - name: Write build env file
+        env:
+          WEB_ENV_FILE: ${{ secrets.WEB_ENV_FILE }}
+        run: |
+          if [ -z "$WEB_ENV_FILE" ]; then
+            echo "::error::Secret WEB_ENV_FILE is not set on the '${{ env.TARGET }}' GitHub environment."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$WEB_ENV_FILE" > "apps/web/$ENV_FILE"
+
+      - name: Deploy (${{ env.TARGET }})
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          CACHE_CHUNK: ${{ inputs.cache_chunk || '10' }}
+          DEPLOY_ATTEMPTS: ${{ inputs.attempts || '4' }}
+          SKIP_MIGRATIONS: ${{ inputs.skip_migrations && '1' || '' }}
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: node scripts/deploy.mjs "$TARGET"
+
+      - name: Save this deploy's JS/CSS for the next one
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: apps/web/.static-history
+          key: static-history-${{ env.TARGET }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Remove build env file
+        if: always()
+        run: rm -f "apps/web/$ENV_FILE"
