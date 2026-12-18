@@ -3,7 +3,7 @@
 import { isLockedWall, puzzleBuildInches } from "@stickypie/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronUp, Info, LayoutList, RotateCcw, Ruler, Share2, ShoppingBag, Truck, ZoomIn } from "lucide-react";
-import { openHelp, useContactThreads } from "@/lib/contact-live";
+import { openHelp, openWhatsApp, useContactThreads } from "@/lib/contact-live";
 import ChatFace from "./chat-face";
 import type { Product } from "@stickypie/shared";
 import { POSTER_ADHESIVE, POSTER_PAPER, belowMinimum, discountPercent, formatINR, inCategory, packPosterSizes, packSizeSummary } from "@stickypie/shared";
@@ -712,7 +712,7 @@ function ChatRailButton() {
   const { threads, unread, seen } = useContactThreads();
   const newest = threads.find((t) => t.lastFrom === "admin" && t.updatedAt > (seen[t.id] ?? ""));
   return (
-    <RailButton label="Chat" onClick={() => openHelp(newest?.id)}>
+    <RailButton label="Chat" onClick={() => (newest ? openHelp(newest.id) : openWhatsApp())}>
       <span className="chat-gradient relative grid size-10 place-items-center rounded-full text-white">
         <ChatFace className="size-[22px]" />
         {unread > 0 && (

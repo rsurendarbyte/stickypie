@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import ChatFace from "./chat-face";
-import { HELP_OPEN_EVENT, isUnread, useContactThreads } from "@/lib/contact-live";
+import { HELP_OPEN_EVENT, isUnread, openWhatsApp, useContactThreads } from "@/lib/contact-live";
 
 // The panel (form, chat) downloads on first tap only.
 const HelpPanel = dynamic(() => import("./help-panel"), { ssr: false });
@@ -149,7 +149,7 @@ export default function HelpBubble() {
             type="button"
             onClick={() => {
               setHint(false);
-              setOpen(true);
+              openWhatsApp();
             }}
             className="relative mr-3 rounded-2xl rounded-br-md border border-line bg-white px-3 py-2 text-left text-[13px] leading-tight font-semibold text-snow shadow-lg lg:hidden"
           >
@@ -159,12 +159,18 @@ export default function HelpBubble() {
         <button
           type="button"
           onClick={() => {
-            setOpen((o) => !o);
-            setStartOn(null);
             setPeek(null);
             setHint(false);
+            // Unread replies from us: open them; otherwise chat on WhatsApp.
+            if (open || unread) {
+              setStartOn(open ? null : threads.find((t) => isUnread(t, seen))?.id ?? null);
+              setOpen((o) => !o);
+              return;
+            }
+            setStartOn(null);
+            openWhatsApp();
           }}
-          aria-label={open ? "Close help" : unread ? `Help: ${unread} new repl${unread === 1 ? "y" : "ies"}` : "Help: message us"}
+          aria-label={open ? "Close help" : unread ? `Help: ${unread} new repl${unread === 1 ? "y" : "ies"}` : "Chat with us on WhatsApp"}
           aria-expanded={open}
           className={`group relative flex items-center rounded-l-full bg-white py-[3px] pr-1.5 pl-[3px] shadow-[0_8px_22px_-8px_var(--chat-glow),0_2px_6px_rgba(16,24,40,0.12)] transition-transform duration-200 active:scale-95 lg:rounded-full lg:p-[3px] ${
             open ? "lg:rotate-0" : "lg:-rotate-6 lg:hover:rotate-0 lg:hover:scale-105"
