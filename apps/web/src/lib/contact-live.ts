@@ -145,3 +145,17 @@ export const HELP_OPEN_EVENT = "sp-help-open";
 export function openHelp(threadId?: string) {
   window.dispatchEvent(new CustomEvent(HELP_OPEN_EVENT, { detail: threadId ?? null }));
 }
+
+/** "Chat with us" goes straight to our WhatsApp for fast replies. */
+export const WHATSAPP_NUMBER = "916379017996";
+export function whatsAppUrl(): string {
+  let page = "";
+  try {
+    page = window.location.href.split("#")[0];
+  } catch {}
+  const text = `Hi StickyPie, I need help${page ? ` (${page})` : ""}`;
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+}
+export function openWhatsApp() {
+  window.open(whatsAppUrl(), "_blank", "noopener");
+}
