@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Clock, Mail, MapPin } from "lucide-react";
-import { SUPPORT_EMAIL } from "@stickypie/shared";
+import { Clock, Mail, MapPin, Phone } from "lucide-react";
+import { SUPPORT_EMAIL, SUPPORT_PHONE, WHATSAPP_NUMBER } from "@stickypie/shared";
 import ContactForm from "@/components/contact-form";
 import ContactThreads from "@/components/contact-threads";
 import { pageMetadata } from "@/lib/site";
@@ -15,6 +15,8 @@ export const metadata: Metadata = pageMetadata({
 // contact page.
 const CONTACT = {
   email: SUPPORT_EMAIL,
+  phone: SUPPORT_PHONE,
+  whatsapp: `https://wa.me/${WHATSAPP_NUMBER}`,
   address: "StickyPie, Bengaluru, Karnataka, India",
   hours: "Mon–Sat, 10:00 AM – 6:00 PM IST",
 };
@@ -22,6 +24,7 @@ const CONTACT = {
 export default function ContactPage() {
   const rows = [
     { icon: Mail, label: "Email", value: CONTACT.email, href: `mailto:${CONTACT.email}` },
+    { icon: Phone, label: "Phone / WhatsApp", value: CONTACT.phone, href: CONTACT.whatsapp },
     { icon: Clock, label: "Support hours", value: CONTACT.hours },
     { icon: MapPin, label: "Registered address", value: CONTACT.address },
   ];
@@ -38,6 +41,13 @@ export default function ContactPage() {
               className="inline-flex items-center gap-1.5 rounded-full border border-line bg-ink2 px-2.5 py-1 text-xs font-medium"
             >
               <Mail className="size-3.5 text-brand" /> {CONTACT.email}
+            </a>
+            <a
+              href={CONTACT.whatsapp}
+              aria-label={`WhatsApp ${CONTACT.phone}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-ink2 px-2.5 py-1 text-xs font-medium"
+            >
+              <Phone className="size-3.5 text-brand" /> {CONTACT.phone}
             </a>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-ink2 px-2.5 py-1 text-xs text-fog">
               <Clock className="size-3.5 text-brand" /> Mon–Sat 10–6

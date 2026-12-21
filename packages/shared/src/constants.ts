@@ -2,6 +2,9 @@ export const BRAND_NAME = "StickyPie";
 export const BRAND_TAGLINE = "Stick your style.";
 /** Customer support inbox shown on the contact page and in help messages. */
 export const SUPPORT_EMAIL = "hello@clodot.com";
+/** Our WhatsApp / phone number: as shown to shoppers, and digits only for wa.me links. */
+export const SUPPORT_PHONE = "+91 63790 17996";
+export const WHATSAPP_NUMBER = SUPPORT_PHONE.replace(/\D/g, "");
 
 export const CURRENCY = "INR";
 
