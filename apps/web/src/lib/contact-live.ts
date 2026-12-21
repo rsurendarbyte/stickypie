@@ -8,6 +8,7 @@
 //
 // Guests with no conversations never load anything (no supabase-js, no fetch).
 import { useEffect, useState } from "react";
+import { WHATSAPP_NUMBER } from "@stickypie/shared";
 import { currentSession, loadAuthClient } from "./shopper-auth";
 import { markSeen, rememberThread, savedThreads, seenTimes } from "./contact-local";
 
@@ -147,7 +148,6 @@ export function openHelp(threadId?: string) {
 }
 
 /** "Chat with us" goes straight to our WhatsApp for fast replies. */
-export const WHATSAPP_NUMBER = "916379017996";
 export function whatsAppUrl(): string {
   let page = "";
   try {
