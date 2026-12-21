@@ -7,11 +7,11 @@ import type { LabelData } from "./labels";
 
 type Paper = "small" | "a4";
 const PAPERS: { id: Paper; label: string }[] = [
-  { id: "small", label: "Small label, 100 × 75 mm" },
   { id: "a4", label: "A4 sheet, 6 labels" },
+  { id: "small", label: "Label printer, 1 per page" },
 ];
 const PER_A4 = 6;
-const PAPER_KEY = "sp-label-paper";
+const PAPER_KEY = "sp-label-paper-2";
 const FROM_KEY = "sp-label-from";
 
 function read(key: string): string | null {
@@ -27,22 +27,35 @@ function write(key: string, value: string) {
   } catch {}
 }
 
+/** A label's To side as editable text: name, address lines, phone. */
+function toText({ name, lines, phone }: LabelData): string {
+  return [name, ...lines, `Phone: ${phone}`].join("\n");
+}
+
 /** Small address labels (To and From): print them, or save them as PNG images. */
 export default function LabelSheet({ labels, back, senderPhone }: { labels: LabelData[]; back: string; senderPhone: string }) {
   const pages = useRef<HTMLDivElement>(null);
-  const [paper, setPaper] = useState<Paper>("small");
+  const [paper, setPaper] = useState<Paper>("a4");
   const [from, setFrom] = useState(`StickyPie\nBengaluru, Karnataka\nPhone: ${senderPhone}`);
   // false until the shop's own address was typed once in this browser
   const [fromSaved, setFromSaved] = useState(true);
   const [saving, setSaving] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
+  // To addresses tidied up here, by order id: for these labels only, the order keeps what the shopper typed
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [tooLong, setTooLong] = useState<string[]>([]);
 
   useEffect(() => {
-    if (read(PAPER_KEY) === "a4") setPaper("a4");
+    if (read(PAPER_KEY) === "small") setPaper("small");
     const saved = read(FROM_KEY);
     if (saved) setFrom(saved);
     else setFromSaved(false);
   }, []);
+
+  useEffect(() => {
+    const cut = [...(pages.current?.querySelectorAll<HTMLElement>(".to") ?? [])].filter((el) => el.scrollHeight > el.clientHeight + 1);
+    setTooLong(cut.map((el) => el.dataset.id ?? ""));
+  }, [edits, from, paper, labels]);
 
   const a4 = paper === "a4";
   const perPage = a4 ? PER_A4 : 1;
@@ -85,12 +98,20 @@ export default function LabelSheet({ labels, back, senderPhone }: { labels: Labe
         .page.a4 { width: 210mm; height: 296.5mm; padding: 10mm 5mm; display: grid; grid-template-columns: 100mm 100mm; grid-auto-rows: 75mm; align-content: start; }
         .label { width: 100mm; height: 100%; overflow: hidden; }
         .a4 .label { border: .2mm dashed #888; }
+        /* wide screens: each A4 label's edit box sits beside it, left column on the left, right on the right */
+        @media screen and (min-width: 1400px) {
+          .sheet { position: relative; }
+          .beside { display: contents !important; }
+          .beside > .edit { position: absolute; width: 72mm; top: calc(12mm + var(--row) * 75mm); }
+          .beside > .edit:nth-child(odd) { right: calc(100% + 3mm); }
+          .beside > .edit:nth-child(even) { left: calc(100% + 3mm); }
+        }
         @media print {
           .no-print { display: none !important; }
           html, body { background: #fff !important; }
           .pages { display: block !important; padding: 0 !important; }
-          .page { break-after: page; break-inside: avoid; }
-          .page:last-child { break-after: auto; }
+          .sheet { display: block !important; break-after: page; break-inside: avoid; }
+          .sheet:last-child { break-after: auto; }
         }
       `}</style>
 
@@ -150,10 +171,44 @@ export default function LabelSheet({ labels, back, senderPhone }: { labels: Labe
 
       <div ref={pages} className="pages flex flex-col items-center gap-5 p-5">
         {sheets.map((sheet) => (
-          <div key={sheet[0].id} className={`page ${paper}`}>
-            {sheet.map((label) => (
-              <Label key={label.id} label={label} from={from} />
-            ))}
+          <div key={sheet[0].id} className={`sheet flex max-w-full gap-4 ${a4 ? "flex-col items-center" : "flex-wrap items-start justify-center"}`}>
+            <div className={`page ${paper}`}>
+              {sheet.map((label) => (
+                <Label key={label.id} id={label.id} code={label.code} to={edits[label.id] ?? toText(label)} from={from} />
+              ))}
+            </div>
+            <div className={`no-print ${a4 ? "beside grid w-[200mm] max-w-full gap-3 sm:grid-cols-2" : "w-[80mm] max-w-full"}`}>
+              {sheet.map((label, i) => {
+                const long = tooLong.includes(label.id);
+                return (
+                  <div key={label.id} className="edit" style={{ "--row": Math.floor(i / 2) } as React.CSSProperties}>
+                    <div className="flex items-center justify-between text-xs font-semibold text-neutral-700">
+                      <label htmlFor={`to-${label.id}`}>Edit To address{a4 ? ` · ${label.code}` : ""}</label>
+                      {edits[label.id] !== undefined && (
+                        <button
+                          type="button"
+                          className="underline"
+                          onClick={() => setEdits(({ [label.id]: _, ...rest }) => rest)}
+                        >
+                          Undo changes
+                        </button>
+                      )}
+                    </div>
+                    <textarea
+                      id={`to-${label.id}`}
+                      value={edits[label.id] ?? toText(label)}
+                      rows={Math.min(9, Math.max(6, label.lines.length + 3))}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setEdits((all) => ({ ...all, [label.id]: value }));
+                      }}
+                      className={`mt-1 block w-full rounded-xl border bg-white p-3 text-sm text-neutral-900 ${long ? "border-red-600" : "border-neutral-300"}`}
+                    />
+                    {long && <p className="mt-1 text-xs font-semibold text-red-700">Too long for the label, please shorten it.</p>}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         ))}
       </div>
@@ -161,14 +216,16 @@ export default function LabelSheet({ labels, back, senderPhone }: { labels: Labe
   );
 }
 
-function Label({ label, from }: { label: LabelData; from: string }) {
-  const { code, name, lines, phone } = label;
+/** First line of `to` is the name, a last line starting "Phone" stands out, the rest is the address. */
+function Label({ id, code, to, from }: { id: string; code: string; to: string; from: string }) {
+  const [name = "", ...lines] = to.split("\n").map((l) => l.trim()).filter(Boolean);
+  const phone = /^(phone|ph|mobile|mob)\b/i.test(lines.at(-1) ?? "") ? lines.pop() : null;
   // long addresses step down in size so nothing is cut off
   const length = name.length + lines.join("").length;
   const text = length > 220 ? "2.8mm" : length > 130 ? "3.1mm" : "3.5mm";
   return (
     <div className="label flex flex-col p-[4mm]">
-      <div className="to min-h-0 flex-1 overflow-hidden break-words">
+      <div data-id={id} className="to min-h-0 flex-1 overflow-hidden break-words">
         <div className="flex justify-between text-[2.8mm] font-bold">
           <span>TO</span>
           <span>{code}</span>
@@ -181,7 +238,7 @@ function Label({ label, from }: { label: LabelData; from: string }) {
             </p>
           ))}
         </div>
-        <p className="mt-[1mm] text-[4mm] leading-tight font-bold tabular-nums">Phone: {phone}</p>
+        {phone && <p className="mt-[1mm] text-[4mm] leading-tight font-bold tabular-nums">{phone}</p>}
       </div>
       <div className="mt-[2mm] shrink-0 border-t-[.4mm] border-black pt-[1.6mm] break-words">
         <p className="text-[2.8mm] font-bold">FROM</p>
