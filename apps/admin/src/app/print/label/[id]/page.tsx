@@ -20,7 +20,6 @@ export default async function AddressLabelPage({ params }: { params: Promise<{ i
       code={orderCode(order.id)}
       name={order.customerName}
       lines={addressLines(order)}
-      pincode={order.pincode}
       phone={displayPhone(order.phone)}
       senderPhone={SUPPORT_PHONE}
     />
