@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Download, Eye, ImageUp, Printer } from "lucide-react";
 import { formatDateTime, formatINR, isPosterItem, needsArtwork, orderCode, orderPromo, posterSizeLabel } from "@stickypie/shared";
+import AddressTools from "@/components/address-tools";
+import { shipToOf } from "@/lib/address";
 import AvatarOrderPrompts from "@/components/avatar-order-prompts";
 import { avatarPoseSets } from "@/lib/avatar-prompts";
 import FinishedStickers from "@/components/finished-stickers";
@@ -312,6 +314,9 @@ export default async function OrderDetailPage({
               <br />
               {order.city}, {order.state} — {order.pincode}
             </p>
+            <div className="mt-4">
+              <AddressTools shipTo={shipToOf(order)} />
+            </div>
           </section>
 
           <section className="rounded-2xl border border-line bg-ink2 p-5">

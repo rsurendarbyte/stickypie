@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { Order } from "@stickypie/shared";
 import { formatDateTime, formatINR, hasPhotoPuzzle, orderCode, orderPromo } from "@stickypie/shared";
+import AddressTools from "./address-tools";
+import { displayPhone, shipToOf } from "@/lib/address";
 import StatusBadge from "./status-badge";
 
 /** `partners`: promotion slug → partner name, for the free-claim badge. */
@@ -15,12 +17,13 @@ export default function OrdersTable({ orders, partners = {} }: { orders: Order[]
 
   return (
     <div className="overflow-x-auto rounded-2xl border border-line bg-ink2">
-      <table className="w-full min-w-[720px] text-left text-sm">
+      <table className="w-full min-w-[860px] text-left text-sm">
         <thead>
           <tr className="border-b border-line text-[11px] tracking-wide text-fog uppercase">
             <th className="px-4 py-3 font-semibold">Order</th>
             <th className="px-4 py-3 font-semibold">Placed</th>
             <th className="px-4 py-3 font-semibold">Customer</th>
+            <th className="px-4 py-3 font-semibold">Address</th>
             <th className="px-4 py-3 font-semibold">Items</th>
             <th className="px-4 py-3 text-right font-semibold">Total</th>
             <th className="px-4 py-3 font-semibold">Payment</th>
@@ -48,6 +51,10 @@ export default function OrdersTable({ orders, partners = {} }: { orders: Order[]
               <td className="max-w-[180px] px-4 py-3">
                 <p className="truncate">{order.customerName}</p>
                 <p className="truncate text-xs text-fog">{order.city}</p>
+                <p className="text-xs whitespace-nowrap text-fog tabular-nums">{displayPhone(order.phone)}</p>
+              </td>
+              <td className="px-4 py-3">
+                <AddressTools shipTo={shipToOf(order)} compact />
               </td>
               <td className="px-4 py-3 tabular-nums">
                 {order.items.reduce((sum, item) => sum + item.quantity, 0)}
