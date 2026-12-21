@@ -17,13 +17,13 @@ export default function OrdersTable({ orders, partners = {} }: { orders: Order[]
   }
 
   return (
-    <LabelPicker key={orders.map((o) => o.id).join()} total={orders.length}>
+    <LabelPicker key={orders.map((o) => o.id).join()} total={orders.length} paidIds={orders.filter((o) => o.status === "paid").map((o) => o.id)}>
     <div className="overflow-x-auto rounded-2xl border border-line bg-ink2">
       <table className="w-full min-w-[900px] text-left text-sm">
         <thead>
           <tr className="border-b border-line text-[11px] tracking-wide text-fog uppercase">
             <th className="w-10 py-3 pl-4">
-              <span className="sr-only">Pick for labels</span>
+              <span className="sr-only">Pick</span>
             </th>
             <th className="px-4 py-3 font-semibold">Order</th>
             <th className="px-4 py-3 font-semibold">Placed</th>
