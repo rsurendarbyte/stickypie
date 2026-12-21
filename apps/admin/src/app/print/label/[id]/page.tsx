@@ -1,27 +1,17 @@
 import { notFound } from "next/navigation";
-import { SUPPORT_PHONE, orderCode } from "@stickypie/shared";
-import { addressLines, displayPhone } from "@/lib/address";
+import { SUPPORT_PHONE } from "@stickypie/shared";
 import { getAdminDriver } from "@/lib/data";
-import LabelSheet from "./label-sheet";
+import LabelSheet from "../label-sheet";
+import { labelOf } from "../labels";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Address label" };
 
-/** Address label for the parcel: who it goes to, their phone, and who sent it. */
+/** Address label for one parcel. */
 export default async function AddressLabelPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const order = await (await getAdminDriver()).getOrder(id);
   if (!order) notFound();
-
-  return (
-    <LabelSheet
-      orderId={order.id}
-      code={orderCode(order.id)}
-      name={order.customerName}
-      lines={addressLines(order)}
-      phone={displayPhone(order.phone)}
-      senderPhone={SUPPORT_PHONE}
-    />
-  );
+  return <LabelSheet labels={[labelOf(order)]} back={`/orders/${order.id}`} senderPhone={SUPPORT_PHONE} />;
 }
