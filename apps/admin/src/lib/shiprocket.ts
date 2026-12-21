@@ -84,6 +84,11 @@ export async function createShiprocketOrder(
   const gstRate = order.gstAmount != null ? (order.gstRate ?? 0) : 0;
   const withGst = (n: number) => Math.round(n * (1 + gstRate / 100) * 100) / 100;
   const shippingCharges = withGst(order.shippingFee);
+  // A free (promo) order totals ₹0, which Shiprocket won't book: declare what
+  // its items are worth instead. It still ships Prepaid: the shopper pays nothing.
+  const paidValue = Math.round((order.total - shippingCharges) * 100) / 100;
+  const itemsValue = Math.round(order.items.reduce((sum, item) => sum + withGst(item.unitPrice) * item.quantity, 0) * 100) / 100;
+  const subTotal = paidValue > 0 ? paidValue : itemsValue;
   const data = await call<{ order_id?: number | string; shipment_id?: number | string; message?: string }>(
     cfg,
     "/orders/create/adhoc",
@@ -113,7 +118,7 @@ export async function createShiprocketOrder(
       })),
       payment_method: "Prepaid",
       shipping_charges: shippingCharges,
-      sub_total: Math.round((order.total - shippingCharges) * 100) / 100,
+      sub_total: subTotal,
       length: parcel.lengthCm,
       breadth: parcel.breadthCm,
       height: parcel.heightCm,
