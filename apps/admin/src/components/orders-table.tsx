@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Order } from "@stickypie/shared";
 import { formatDateTime, formatINR, hasPhotoPuzzle, orderCode, orderPromo } from "@stickypie/shared";
 import AddressTools from "./address-tools";
+import LabelPicker from "./label-picker";
 import { displayPhone, shipToOf } from "@/lib/address";
 import StatusBadge from "./status-badge";
 
@@ -16,10 +17,14 @@ export default function OrdersTable({ orders, partners = {} }: { orders: Order[]
   }
 
   return (
+    <LabelPicker key={orders.map((o) => o.id).join()} total={orders.length}>
     <div className="overflow-x-auto rounded-2xl border border-line bg-ink2">
-      <table className="w-full min-w-[860px] text-left text-sm">
+      <table className="w-full min-w-[900px] text-left text-sm">
         <thead>
           <tr className="border-b border-line text-[11px] tracking-wide text-fog uppercase">
+            <th className="w-10 py-3 pl-4">
+              <span className="sr-only">Pick for labels</span>
+            </th>
             <th className="px-4 py-3 font-semibold">Order</th>
             <th className="px-4 py-3 font-semibold">Placed</th>
             <th className="px-4 py-3 font-semibold">Customer</th>
@@ -36,6 +41,11 @@ export default function OrdersTable({ orders, partners = {} }: { orders: Order[]
               key={order.id}
               className="border-b border-line/50 transition-colors last:border-0 hover:bg-white/[0.03]"
             >
+              <td className="pl-2">
+                <label className="grid size-10 cursor-pointer place-items-center">
+                  <input type="checkbox" name="id" value={order.id} aria-label={`Pick ${orderCode(order.id)}`} className="size-4 accent-brand" />
+                </label>
+              </td>
               <td className="px-4 py-3">
                 <Link
                   href={`/orders/${order.id}`}
@@ -73,6 +83,7 @@ export default function OrdersTable({ orders, partners = {} }: { orders: Order[]
         </tbody>
       </table>
     </div>
+    </LabelPicker>
   );
 }
 
