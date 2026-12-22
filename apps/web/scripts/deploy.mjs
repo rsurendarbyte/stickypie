@@ -264,3 +264,11 @@ try {
 } catch {
   console.warn("Could not list Worker secrets — check them in the Cloudflare dashboard.");
 }
+
+// Remove page-cache copies left by older deploys: R2 is free only up to 10 GB and
+// each deploy adds ~0.4 GB. Keeps the live build and the one before it, and warns
+// when storage nears the limit. Never fatal: the site is already live here.
+const cleanup = spawnSync("node", ["scripts/clean-page-cache.mjs", target, "--delete"], { cwd: appDir, stdio: "inherit" });
+if (cleanup.status !== 0) {
+  console.warn(`⚠ Old page cache was not cleaned up. Run: node scripts/clean-page-cache.mjs ${target} --delete`);
+}
