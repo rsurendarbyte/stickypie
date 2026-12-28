@@ -5,6 +5,7 @@
 import type { Order } from "@stickypie/shared";
 import { CF_ORDER_TTL_MINUTES, createCfOrder, getCfOrder } from "./cashfree";
 import { getDriver } from "./data";
+import { LATE_PAY_WINDOW_SECONDS } from "./late-pay";
 import { cashfreeEnv, siteUrl } from "./mode";
 import { reconcileOrderPayment } from "./payments";
 import { RZP_ORDER_TTL_MINUTES, createRzpOrder, getRzpOrder, razorpayKeyId } from "./razorpay";
@@ -23,9 +24,11 @@ export type PaySession =
     }
   | { mode: "paid"; url: string };
 
-function razorpaySession(order: Order, rzpOrderId: string): PaySession | null {
+function razorpaySession(order: Order, rzpOrderId: string, late = false): PaySession | null {
   const ageSeconds = (Date.now() - new Date(order.createdAt).getTime()) / 1000;
-  const left = Math.floor(RZP_ORDER_TTL_MINUTES * 60 - ageSeconds);
+  let left = Math.floor(RZP_ORDER_TTL_MINUTES * 60 - ageSeconds);
+  // A payment reminder's link reopens the same Razorpay order after its window.
+  if (left < 60 && late) left = LATE_PAY_WINDOW_SECONDS;
   if (left < 60) return null; // too late — check out again
   return {
     mode: "razorpay",
@@ -61,8 +64,10 @@ export async function openNewPayment(order: Order): Promise<PaySession> {
 /**
  * Reopens payment for an unpaid order. Returns "paid" if the money already
  * arrived, or null once the payment window has closed (shopper checks out again).
+ * `late`: opened from a payment reminder (see late-pay.ts), so the closed
+ * window opens again (Razorpay only).
  */
-export async function reopenPayment(order: Order): Promise<PaySession | null> {
+export async function reopenPayment(order: Order, opts: { late?: boolean } = {}): Promise<PaySession | null> {
   if (order.paymentProvider === "razorpay") {
     if (!order.cfOrderId) return null;
     const rzp = await getRzpOrder(order.cfOrderId);
@@ -70,7 +75,7 @@ export async function reopenPayment(order: Order): Promise<PaySession | null> {
       await reconcileOrderPayment(order);
       return { mode: "paid", url: `/order/${order.id}` };
     }
-    const session = razorpaySession(order, rzp.id);
+    const session = razorpaySession(order, rzp.id, opts.late);
     if (!session) await reconcileOrderPayment(order);
     return session;
   }
