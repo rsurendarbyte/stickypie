@@ -30,6 +30,7 @@ import { latestPaymentAttempt, reconcileOrderPayment } from "@/lib/payments";
 import { getDriver } from "@/lib/data";
 import { orderWallPosters } from "@/lib/poster";
 import { guestOrderKey } from "@/lib/guest-order";
+import { latePayAllowed } from "@/lib/late-pay";
 import { accountsEnabled, orderViewer } from "@/lib/shopper";
 import { PRIVATE_PAGE_ROBOTS, absoluteUrl } from "@/lib/site";
 
@@ -49,10 +50,10 @@ export default async function OrderPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ fb?: string; k?: string }>;
+  searchParams: Promise<{ fb?: string; k?: string; pay?: string }>;
 }) {
   const { id } = await params;
-  const { fb, k } = await searchParams;
+  const { fb, k, pay } = await searchParams;
   const driver = getDriver();
   let order = await driver.getOrder(id);
   if (!order) notFound();
@@ -107,9 +108,12 @@ export default async function OrderPage({
   }
 
   const paid = PAID_LIKE.has(order.status);
-  const failed = order.status === "failed";
   const cancelled = order.status === "cancelled";
-  const pending = order.status === "pending";
+  // Opened from a payment reminder we sent (?pay=…): the order can still be
+  // paid after its payment window closed, so it shows "Pay now", not "failed".
+  const payLate = latePayAllowed(order, pay);
+  const failed = order.status === "failed" && !payLate;
+  const pending = order.status === "pending" || (order.status === "failed" && payLate);
 
   // Still unpaid: is a payment actually in progress, or did the shopper close
   // the payment window / fail an attempt? Then they get "Pay now", not a spinner.
@@ -248,6 +252,7 @@ export default async function OrderPage({
             awaitingShopper={awaitingShopper}
             lastAttempt={lastAttempt}
             guestKey={guestKey ?? undefined}
+            latePass={payLate ? pay : undefined}
           />
         )}
         {failed && (
@@ -467,7 +472,7 @@ export default async function OrderPage({
             <dl className="mt-3 space-y-1.5 text-sm text-fog">
               <div className="flex justify-between">
                 <dt>Status</dt>
-                <dd className="font-medium text-snow">{STATUS_LABELS[order.status]}</dd>
+                <dd className="font-medium text-snow">{STATUS_LABELS[pending ? "pending" : order.status]}</dd>
               </div>
               <div className="flex justify-between">
                 <dt>Method</dt>

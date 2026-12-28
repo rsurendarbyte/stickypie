@@ -4,15 +4,22 @@ import { getDriver } from "@/lib/data";
 import { cashfreeConfigured, razorpayConfigured } from "@/lib/mode";
 import { reopenPayment } from "@/lib/pay-session";
 import { holdsGuestOrder } from "@/lib/guest-order";
+import { latePayAllowed } from "@/lib/late-pay";
 import { accountsEnabled, shopperFromRequest } from "@/lib/shopper";
 
-const bodySchema = z.object({ orderId: z.string().uuid(), k: z.string().max(64).optional() });
+const bodySchema = z.object({
+  orderId: z.string().uuid(),
+  k: z.string().max(64).optional(),
+  /** A payment reminder's pass (?pay=…): reopens the order after its payment window. */
+  late: z.string().max(64).optional(),
+});
 
 /**
  * "Pay now" on an unpaid order: reopens the SAME gateway payment (Cashfree
  * session or Razorpay order) — never a new one, so the shopper can't end up
  * paying twice. Once the payment window has closed the order is marked
- * failed and they check out again.
+ * failed and they check out again, unless they came from a payment reminder
+ * we sent (its link reopens the same order for a few days).
  */
 export async function POST(req: Request) {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
@@ -42,12 +49,13 @@ export async function POST(req: Request) {
   if (!gatewayReady) {
     return NextResponse.json({ mode: "simulator", url: `/pay/simulator?order=${order.id}` });
   }
-  if (order.status !== "pending") {
+  const late = latePayAllowed(order, parsed.data.late);
+  if (order.status !== "pending" && !(late && order.status === "failed")) {
     return NextResponse.json({ mode: "paid", url: `/order/${order.id}` });
   }
 
   try {
-    const session = await reopenPayment(order);
+    const session = await reopenPayment(order, { late });
     if (session) return NextResponse.json(session);
     return NextResponse.json(
       { error: "This payment link has expired — please check out again.", code: "expired" },

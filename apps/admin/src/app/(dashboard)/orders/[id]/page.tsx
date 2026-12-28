@@ -8,6 +8,7 @@ import AvatarOrderPrompts from "@/components/avatar-order-prompts";
 import { avatarPoseSets } from "@/lib/avatar-prompts";
 import FinishedStickers from "@/components/finished-stickers";
 import OrderActions from "@/components/order-actions";
+import PaymentReminder from "@/components/payment-reminder";
 import OwnPostersDelete from "@/components/own-posters-delete";
 import ShiprocketPanel from "@/components/shiprocket-panel";
 import PrintJobPanel from "@/components/print-job-panel";
@@ -91,6 +92,10 @@ export default async function OrderDetailPage({
 
       <div className="mt-5">
         <OrderActions order={order} />
+        {/* Unpaid Razorpay order: its reminder link can still be paid days later. */}
+        {(order.status === "pending" || order.status === "failed") &&
+          order.paymentProvider === "razorpay" &&
+          order.cfOrderId && <PaymentReminder order={order} />}
       </div>
       <PrintJobPanel order={order} webUrl={webUrl()} />
       <ShiprocketPanel order={order} ready={shiprocketConfig() !== null} />

@@ -201,3 +201,59 @@ export function contactReplyEmail(
     ].join("\n"),
   };
 }
+
+type PaymentReminder = {
+  name: string;
+  /** "SP-1EB188F5" */
+  code: string;
+  /** Already formatted, e.g. "₹506". */
+  total: string;
+  /** One short line per item, e.g. "Lady Justice × 1". */
+  items: string[];
+  /** The order page, where "Pay now" opens payment for this same order. */
+  payUrl: string;
+  /** Days the link can still be paid from. */
+  days: number;
+};
+
+/** "Your order is waiting": sent from admin for an order that was never paid. */
+export function paymentReminderEmail(brand: EmailBrand, opts: PaymentReminder): EmailContent {
+  const first = opts.name.trim().split(/\s+/)[0] ?? "";
+  const shown = opts.items.slice(0, 6);
+  const more = opts.items.length - shown.length;
+  const lines = [...shown, ...(more > 0 ? [`and ${more} more`] : [])];
+  return {
+    subject: `Your StickyPie order ${opts.code} is waiting`,
+    html: layout({
+      brand,
+      preheader: `Your order is saved. Pay ${opts.total} to confirm it.`,
+      heading: first ? `Hi ${escapeHtml(first)}, your order is waiting` : "Your order is waiting",
+      paragraphs: [
+        `You started order <strong style="color:${INK}">${escapeHtml(opts.code)}</strong> on StickyPie, but the payment wasn't completed. No money was taken, and we've kept the order saved for you.`,
+        `<span style="display:block;padding:12px 14px;border-radius:12px;background:${PAGE};color:${INK};font-size:14px;line-height:1.7">${lines.map(escapeHtml).join("<br>")}<br><strong>Total ${escapeHtml(opts.total)}</strong></span>`,
+        "Finish paying and we'll start making it right away. UPI, cards and NetBanking all work.",
+      ],
+      cta: { label: `Pay ${opts.total} now`, url: opts.payUrl },
+      afterCta: `This link opens your order and works for ${opts.days} days. Need a change or have a question? Just reply to this email.`,
+      footnote:
+        "You're getting this because an order was started on StickyPie with this email. Changed your mind? Ignore this email and nothing is charged. Your order link is private: please don't share it.",
+    }),
+    text: paymentReminderText(opts),
+  };
+}
+
+/** The same reminder as a short plain message (WhatsApp / SMS, and the email's text part). */
+export function paymentReminderText(opts: PaymentReminder): string {
+  const first = opts.name.trim().split(/\s+/)[0] ?? "";
+  return [
+    first ? `Hi ${first},` : "Hi,",
+    "",
+    `Your StickyPie order ${opts.code} (${opts.total}) is saved, but the payment wasn't completed. No money was taken.`,
+    "",
+    "Finish paying here and we'll start making it right away:",
+    opts.payUrl,
+    "",
+    `The link works for ${opts.days} days. Any question, just reply here.`,
+    "StickyPie",
+  ].join("\n");
+}

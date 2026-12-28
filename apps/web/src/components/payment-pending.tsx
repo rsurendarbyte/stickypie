@@ -26,8 +26,11 @@ export default function PaymentPending({
   awaitingShopper,
   lastAttempt,
   guestKey,
+  latePass,
 }: {
   orderId: string;
+  /** From a payment reminder's link: "Pay now" still works after the payment window closed. */
+  latePass?: string;
   /** A guest order's key, so "Pay now" works from the order link on any device. */
   guestKey?: string;
   total: number;
@@ -65,7 +68,7 @@ export default function PaymentPending({
       const res = await fetch("/api/pay/retry", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ orderId, ...(guestKey ? { k: guestKey } : {}) }),
+        body: JSON.stringify({ orderId, ...(guestKey ? { k: guestKey } : {}), ...(latePass ? { late: latePass } : {}) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -126,12 +129,15 @@ export default function PaymentPending({
             {paying ? <StickerLoader size={18} variant="onBrand" /> : <Lock className="size-4" />}
             {paying ? "Opening payment…" : `Pay ${formatINR(total)} now`}
           </button>
-          <Link
-            href="/checkout"
-            className="peel-btn peel-btn--light rounded-xl px-5 py-3 text-sm font-bold"
-          >
-            Change items or address
-          </Link>
+          {/* A reminder link may open on another phone, where the cart is empty. */}
+          {!latePass && (
+            <Link
+              href="/checkout"
+              className="peel-btn peel-btn--light rounded-xl px-5 py-3 text-sm font-bold"
+            >
+              Change items or address
+            </Link>
+          )}
         </div>
         {error && (
           <p className="mt-3 text-sm text-brand">
