@@ -10,3 +10,5 @@ export const CartDrawer = dynamic(() => import("./cart-drawer"), { ssr: false })
 export const ShareSheet = dynamic(() => import("./share-sheet"), { ssr: false });
 export const InstallApp = dynamic(() => import("./install-app"), { ssr: false });
 export const CursorTrail = dynamic(() => import("./cursor-trail"), { ssr: false });
+/** Home page only, until 5 January 2027. */
+export const NewYearPopup = dynamic(() => import("./new-year-popup"), { ssr: false });
