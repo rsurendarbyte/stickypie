@@ -1,0 +1,196 @@
+/* New Year pop-up (new-year-popup.tsx). Everything rests in its finished state
+   and animates in from elsewhere, so lite mode (all animations off) simply
+   shows 2027 with its stickers. Only transform and opacity move. */
+.scene {
+  position: relative;
+  height: 13.5rem;
+  overflow: hidden;
+  border-radius: 21px 21px 0 0;
+  background: linear-gradient(135deg, var(--color-brand), var(--color-brand2));
+}
+.rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 36rem;
+  height: 36rem;
+  margin: -18rem 0 0 -18rem;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.15) 0 10deg, transparent 10deg 20deg);
+  animation: turn 50s linear infinite;
+}
+
+.year {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.digit,
+.last,
+.old {
+  display: block;
+  width: 4.5rem;
+}
+.digit {
+  margin: 0 -0.2rem;
+  filter: drop-shadow(0 5px 5px rgba(16, 24, 40, 0.3));
+  animation: slap 0.45s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+.digit svg,
+.old svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.digitText {
+  font-family: var(--font-display);
+  font-size: 100px;
+  font-weight: 700;
+  stroke: #fff;
+  stroke-width: 15px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.last {
+  position: relative;
+}
+/* last year's 6: stuck on with the others, then peels away for the 7 */
+.old {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform-origin: 0 100%;
+  filter: drop-shadow(0 5px 5px rgba(16, 24, 40, 0.3));
+  animation: old-year 2.4s linear 0.95s;
+}
+
+.sticker {
+  position: absolute;
+  filter: drop-shadow(0 3px 4px rgba(16, 24, 40, 0.28));
+  animation: slap 0.45s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+.sticker svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  animation: wobble 3.2s ease-in-out infinite alternate;
+}
+.edge * {
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 11px;
+  stroke-linejoin: round;
+  opacity: 1;
+}
+/* open lines get the white edge but no filled middle */
+.edge [fill="none"] {
+  fill: none;
+}
+.balloon {
+  top: 0.6rem;
+  left: 0.9rem;
+  width: 3.6rem;
+}
+.star {
+  top: 0.5rem;
+  right: 3.9rem;
+  width: 3.2rem;
+}
+.popper {
+  bottom: 0.4rem;
+  left: 1.1rem;
+  width: 3.7rem;
+}
+.smiley {
+  right: 1.1rem;
+  bottom: 0.3rem;
+  width: 3.5rem;
+}
+
+.burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+.burst i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: burst 1.3s cubic-bezier(0.15, 0.7, 0.4, 1) 2.75s;
+}
+.burst i:nth-child(3n) {
+  border-radius: 50%;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes slap {
+  0% {
+    opacity: 0;
+    transform: scale(2) rotate(-16deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.9);
+  }
+  80% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes wobble {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: translateY(-3px) rotate(7deg);
+  }
+}
+@keyframes old-year {
+  0% {
+    opacity: 0;
+    transform: scale(2) rotate(-16deg);
+  }
+  11% {
+    opacity: 1;
+    transform: scale(0.9) rotate(6deg);
+  }
+  17%,
+  52% {
+    opacity: 1;
+    transform: rotate(6deg);
+  }
+  66% {
+    opacity: 1;
+    transform: rotate(-14deg) skewX(-8deg);
+  }
+  74% {
+    opacity: 1;
+    transform: rotate(-9deg) skewX(-5deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(3rem, 9rem) rotate(70deg);
+  }
+}
+@keyframes burst {
+  0% {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) rotate(var(--r));
+  }
+}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import HomeClient from "@/components/home-client";
 import JsonLd from "@/components/json-ld";
+import { NewYearPopup } from "@/components/lazy-chrome";
 import { StoreAbout } from "@/components/seo-blocks";
 import { SUPPORT_EMAIL } from "@stickypie/shared";
 import { faqStructuredData, storeFaq, storeStructuredData } from "@/lib/seo";
@@ -71,6 +72,7 @@ export default async function HomePage() {
         />
       </div>
       <StoreAbout faq={faq} />
+      <NewYearPopup />
     </>
   );
 }
