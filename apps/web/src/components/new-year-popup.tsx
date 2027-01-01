@@ -6,14 +6,14 @@ import LabelModal from "./label-modal";
 import PageLink from "./page-link";
 import s from "./new-year-popup.module.css";
 
-// Happy New Year pop-up on the home page, up to and including 5 January 2027
+// Happy New Year pop-up on the home page, up to and including 10 January 2027
 // (India time). Each digit is slapped on like a sticker, then the 6 of 2026
 // peels off and a 7 takes its place. Once closed it never comes back on that
 // device. Safe to delete this file, its .module.css and its two mentions
 // (lazy-chrome.tsx, app/page.tsx) after that date.
 
 const KEY = "stickypie.newyear.2027";
-const ENDS = Date.parse("2027-01-06T00:00:00+05:30");
+const ENDS = Date.parse("2027-01-11T00:00:00+05:30");
 /** The shop is seen first, then the pop-up lands. */
 const DELAY_MS = 1200;
 /** Anything already open over the home page: wait for it to go. */
